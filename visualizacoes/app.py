@@ -4,6 +4,7 @@ Visualizações dos livros da Biblioteca do ICMC (entrega 1).
 - Empréstimos: barras com os 5 livros mais emprestados de cada gênero.
 - Origem: mapa com o número de livros por país de publicação.
 - Linha do tempo: livros publicados por ano e gênero.
+- Idade × demanda: dispersão entre o ano de publicação e os empréstimos de cada livro.
 Clicar num gráfico mostra os livros correspondentes na tabela no fim da página.
 
 Lê dados/livros_tratados.csv (gerado por processamento/tratar_dados.py).
@@ -59,7 +60,28 @@ linha = px.line(por_ano, x="ano", y="livros", color="genero", markers=True, cust
                 labels={"ano": "Ano de publicação", "livros": "Livros", "genero": "Gênero"})
 linha.update_layout(height=460, hovermode="x unified")  # o mouse num ano mostra todos os gêneros
 
-COLUNAS = {"titulo": "Título", "autores": "Autores", "ano": "Ano", "genero": "Gênero", "pais": "País",
+# 4. Dispersão: ano de publicação x empréstimos, um ponto por livro
+pontos = livros.copy()
+# Muitos livros têm o mesmo ano e os mesmos empréstimos: cada pilha é distribuída por igual dentro do ano,
+# para dar para clicar em cada livro. Um livro sozinho fica exatamente no seu ano.
+pilhas = pontos.groupby(["ano", "emprestimos"])
+pontos["ano_espalhado"] = pontos["ano"] + 0.8 * ((pilhas.cumcount() + 0.5) / pilhas["id"].transform("size") - 0.5)
+# Escala logarítmica porque a maioria tem poucos empréstimos e poucos têm centenas. Somamos 1 porque
+# log de 0 não existe; as marcas do eixo mostram o número real de empréstimos.
+pontos["emprestimos_log"] = np.log10(pontos["emprestimos"] + 1)
+marcas = [0, 1, 5, 10, 50, 100, 300]
+dispersao = px.scatter(pontos, x="ano_espalhado", y="emprestimos_log", color="genero",
+                       custom_data=["id", "titulo", "ano", "emprestimos", "genero"],
+                       color_discrete_map=CORES, category_orders={"genero": list(CORES)},
+                       labels={"ano_espalhado": "Ano de publicação", "emprestimos_log": "Empréstimos",
+                               "genero": "Gênero"})
+dispersao.update_traces(marker=dict(size=8, opacity=0.75, line=dict(color="white", width=1)),
+                        hovertemplate="<b>%{customdata[1]}</b><br>%{customdata[4]} · %{customdata[2]}"
+                                      "<br>%{customdata[3]} empréstimos<extra></extra>")
+dispersao.update_yaxes(tickvals=[np.log10(m + 1) for m in marcas], ticktext=marcas)
+dispersao.update_layout(height=520)
+
+COLUNAS ={"titulo": "Título", "autores": "Autores", "ano": "Ano", "genero": "Gênero", "pais": "País",
            "idioma": "Idioma", "exemplares": "Exemplares", "emprestimos": "Empréstimos"}
 
 app = Dash(__name__, title="Livros do ICMC")
@@ -84,6 +106,13 @@ app.layout = html.Div(style={"fontFamily": "sans-serif", "maxWidth": "1200px", "
                    "escondê-lo ou mostrá-lo."),
             dcc.Graph(id="linha", figure=linha),
         ]),
+        dcc.Tab(label="Idade × demanda", children=[
+            html.H3("Livros antigos ainda são usados?"),
+            html.P("Cada ponto é um livro. O eixo de empréstimos é logarítmico, e livros com o mesmo ano e os mesmos "
+                   "empréstimos aparecem lado a lado dentro do ano. Clique num ponto para ver o livro; nas regiões "
+                   "com muitos pontos, arraste sobre o gráfico para dar zoom (clique duplo volta)."),
+            dcc.Graph(id="dispersao", figure=dispersao),
+        ]),
     ]),
     html.H3(id="titulo-tabela"),
     html.Button("Mostrar todos os livros", id="limpar"),
@@ -95,8 +124,8 @@ app.layout = html.Div(style={"fontFamily": "sans-serif", "maxWidth": "1200px", "
 
 @app.callback(Output("titulo-tabela", "children"), Output("tabela", "data"),
               Input("barras", "clickData"), Input("mapa", "clickData"), Input("linha", "clickData"),
-              Input("limpar", "n_clicks"))
-def mostrar_livros(clique_barras, clique_mapa, clique_linha, _):
+              Input("dispersao", "clickData"), Input("limpar", "n_clicks"))
+def mostrar_livros(clique_barras, clique_mapa, clique_linha, clique_dispersao, _):
     """Mostra na tabela os livros do último gráfico clicado."""
     escolhidos, texto = livros, "Todos os livros"
     if ctx.triggered_id == "barras":
@@ -109,6 +138,9 @@ def mostrar_livros(clique_barras, clique_mapa, clique_linha, _):
         ponto = clique_linha["points"][0]
         genero, ano = ponto["customdata"][0], ponto["x"]
         escolhidos, texto = livros[(livros["genero"] == genero) & (livros["ano"] == ano)], f"{genero} em {ano}"
+    elif ctx.triggered_id == "dispersao":
+        id_livro, titulo = clique_dispersao["points"][0]["customdata"][:2]
+        escolhidos, texto = livros[livros["id"] == id_livro], titulo
     escolhidos = escolhidos.sort_values("emprestimos", ascending=False)
     return f"{texto} ({len(escolhidos)} livro(s))", escolhidos[list(COLUNAS)].to_dict("records")
 
