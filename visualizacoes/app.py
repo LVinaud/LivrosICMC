@@ -1,7 +1,7 @@
 """
 Visualizações dos livros da Biblioteca do ICMC (entrega 1).
 
-- Empréstimos: rosa com os 5 livros mais emprestados de cada gênero.
+- Empréstimos: barras com os 5 livros mais emprestados de cada gênero.
 - Origem: mapa com o número de livros por país de publicação.
 - Linha do tempo: livros publicados por ano e gênero.
 Clicar num gráfico mostra os livros correspondentes na tabela no fim da página.
