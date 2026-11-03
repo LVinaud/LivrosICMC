@@ -24,6 +24,10 @@ livros = pd.read_csv(os.path.join(PASTA, "livros_tratados.csv"))
 # distinguíveis por quem tem daltonismo (verificado com um simulador de daltonismo).
 CORES = {"Computação": "#2a78d6", "Matemática": "#eb6834", "Educação": "#1baf7a", "Literatura": "#eda100",
          "História e biografias": "#e87ba4", "Estatística": "#008300", "Outros": "#a3a29c"}
+# Um marcador por gênero na linha do tempo e na dispersão, onde os gêneros se misturam.
+# Sem esta lista, o Plotly repete os marcadores a partir do 6º gênero.
+MARCADORES = {"Computação": "circle", "Matemática": "diamond", "Educação": "square", "Literatura": "x",
+              "História e biografias": "cross", "Estatística": "triangle-up", "Outros": "star"}
 
 # 1. Barras horizontais: os 5 livros mais emprestados de cada gênero, um painel por gênero
 top5 = livros.sort_values("emprestimos", ascending=False).groupby("genero").head(5).copy()
@@ -55,8 +59,8 @@ anos = range(livros["ano"].min(), livros["ano"].max() + 1)
 # Tabela ano x gênero com 0 nos anos sem livro (senão a linha ligaria direto os anos com livros)
 por_ano = (livros.groupby(["ano", "genero"]).size().unstack(fill_value=0).reindex(anos, fill_value=0)
            .stack().reset_index(name="livros"))
-linha = px.line(por_ano, x="ano", y="livros", color="genero", markers=True, custom_data=["genero"],
-                color_discrete_map=CORES, category_orders={"genero": list(CORES)},
+linha = px.line(por_ano, x="ano", y="livros", color="genero", symbol="genero", markers=True, custom_data=["genero"],
+                color_discrete_map=CORES, symbol_map=MARCADORES, category_orders={"genero": list(CORES)},
                 labels={"ano": "Ano de publicação", "livros": "Livros", "genero": "Gênero"})
 linha.update_layout(height=460, hovermode="x unified")  # o mouse num ano mostra todos os gêneros
 
@@ -70,9 +74,9 @@ pontos["ano_espalhado"] = pontos["ano"] + 0.8 * ((pilhas.cumcount() + 0.5) / pil
 # log de 0 não existe; as marcas do eixo mostram o número real de empréstimos.
 pontos["emprestimos_log"] = np.log10(pontos["emprestimos"] + 1)
 marcas = [0, 1, 5, 10, 50, 100, 300]
-dispersao = px.scatter(pontos, x="ano_espalhado", y="emprestimos_log", color="genero",
+dispersao = px.scatter(pontos, x="ano_espalhado", y="emprestimos_log", color="genero", symbol="genero",
                        custom_data=["id", "titulo", "ano", "emprestimos", "genero"],
-                       color_discrete_map=CORES, category_orders={"genero": list(CORES)},
+                       color_discrete_map=CORES, symbol_map=MARCADORES, category_orders={"genero": list(CORES)},
                        labels={"ano_espalhado": "Ano de publicação", "emprestimos_log": "Empréstimos",
                                "genero": "Gênero"})
 dispersao.update_traces(marker=dict(size=8, opacity=0.75, line=dict(color="white", width=1)),
