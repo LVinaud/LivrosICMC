@@ -5,6 +5,7 @@ Visualizações dos livros da Biblioteca do ICMC (entrega 1).
 - Origem: mapa com o número de livros por país de publicação.
 - Linha do tempo: livros publicados por ano e gênero.
 - Idade × demanda: dispersão entre o ano de publicação e os empréstimos de cada livro.
+- Oferta × demanda: dispersão entre o número de exemplares e os empréstimos por exemplar.
 Clicar num gráfico mostra os livros correspondentes na tabela no fim da página.
 
 Lê dados/livros_tratados.csv (gerado por processamento/tratar_dados.py).
@@ -34,12 +35,14 @@ MARCADORES = {"Computação": "circle", "Matemática": "diamond", "Educação": 
 MARCAS = [0, 1, 5, 10, 50, 100, 300]
 marcas_log = [np.log10(m + 1) for m in MARCAS]
 livros["emprestimos_log"] = np.log10(livros["emprestimos"] + 1)
+# Sem exemplar registrado não dá para dividir: fica vazio
+livros["por_exemplar"] = livros["emprestimos"] / livros["exemplares"].replace(0, np.nan)
 
 
 def grafico_de_livros(tabela, x, y, rotulos):
     """Um ponto por livro, com as mesmas cores, marcadores, texto do mouse e dados do clique em todas as abas."""
     figura = px.scatter(tabela, x=x, y=y, color="genero", symbol="genero",
-                        custom_data=["id", "titulo", "ano", "emprestimos", "genero", "exemplares"],
+                        custom_data=["id", "titulo", "ano", "emprestimos", "genero", "exemplares", "por_exemplar"],
                         color_discrete_map=CORES, symbol_map=MARCADORES, category_orders={"genero": list(CORES)},
                         labels={**rotulos, "genero": "Gênero"})
     figura.update_traces(marker=dict(size=8, opacity=0.75, line=dict(color="white", width=1)),
@@ -94,6 +97,20 @@ dispersao.update_xaxes(tickformat="d")  # anos sem casas decimais nem separador 
 dispersao.update_yaxes(tickvals=marcas_log, ticktext=MARCAS)
 dispersao.update_layout(height=520)
 
+# 5. Oferta x demanda: número de exemplares x empréstimos por exemplar, um ponto por livro
+com_exemplar = livros[livros["exemplares"] > 0].copy()
+com_exemplar["por_exemplar_log"] = np.log10(com_exemplar["por_exemplar"] + 1)
+# A maioria tem 1 exemplar: o jitter separa os pontos de cada coluna
+com_exemplar["exemplares_espalhados"] = com_exemplar["exemplares"] + sorteio.uniform(-0.3, 0.3, len(com_exemplar))
+oferta = grafico_de_livros(com_exemplar, "exemplares_espalhados", "por_exemplar_log",
+                           {"exemplares_espalhados": "Exemplares", "por_exemplar_log": "Empréstimos por exemplar"})
+oferta.update_traces(hovertemplate="<b>%{customdata[1]}</b><br>%{customdata[4]} · %{customdata[2]}<br>"
+                                   "%{customdata[5]} exemplar(es) · %{customdata[3]} empréstimos<br>"
+                                   "%{customdata[6]:.1f} empréstimos por exemplar<extra></extra>")
+oferta.update_xaxes(type="log", tickvals=[1, 2, 3, 5, 10, 20, 50, 100])
+oferta.update_yaxes(tickvals=marcas_log, ticktext=MARCAS)
+oferta.update_layout(height=520)
+
 COLUNAS ={"titulo": "Título", "autores": "Autores", "ano": "Ano", "genero": "Gênero", "pais": "País",
            "idioma": "Idioma", "exemplares": "Exemplares", "emprestimos": "Empréstimos"}
 
@@ -128,6 +145,15 @@ app.layout = html.Div(style={"fontFamily": "sans-serif", "maxWidth": "1200px", "
                    "com muitos pontos, arraste sobre o gráfico para dar zoom (clique duplo volta)."),
             dcc.Graph(id="dispersao", figure=dispersao),
         ]),
+        dcc.Tab(label="Onde a oferta não acompanha a demanda?", children=[
+            html.H3("Onde a oferta não acompanha a demanda?"),
+            html.P("Cada ponto é um livro: quanto mais à esquerda, menos exemplares; quanto mais alto, mais empréstimos "
+                   "por exemplar. O canto superior esquerdo reúne os livros muito emprestados e com poucas cópias. Os "
+                   "dois eixos são logarítmicos, e os pontos são espalhados um pouco na horizontal para não ficarem um "
+                   f"sobre o outro. Clique num ponto para ver o livro. {len(livros) - len(com_exemplar)} livro(s) sem "
+                   "exemplar registrado não aparecem."),
+            dcc.Graph(id="oferta", figure=oferta),
+        ]),
     ]),
     html.H3(id="titulo-tabela"),
     html.Button("Mostrar todos os livros", id="limpar"),
@@ -139,12 +165,14 @@ app.layout = html.Div(style={"fontFamily": "sans-serif", "maxWidth": "1200px", "
 
 @app.callback(Output("titulo-tabela", "children"), Output("tabela", "data"),
               Input("distribuicao", "clickData"), Input("mapa", "clickData"), Input("linha", "clickData"),
-              Input("dispersao", "clickData"), Input("limpar", "n_clicks"))
-def mostrar_livros(clique_distribuicao, clique_mapa, clique_linha, clique_dispersao, _):
+              Input("dispersao", "clickData"), Input("oferta", "clickData"), Input("limpar", "n_clicks"))
+def mostrar_livros(clique_distribuicao, clique_mapa, clique_linha, clique_dispersao, clique_oferta, _):
     """Mostra na tabela os livros do último gráfico clicado."""
     escolhidos, texto = livros, "Todos os livros"
-    if ctx.triggered_id == "distribuicao":
-        id_livro, titulo = clique_distribuicao["points"][0]["customdata"][:2]
+    # Nestes gráficos, cada ponto é um livro
+    cliques_em_livro = {"distribuicao": clique_distribuicao, "dispersao": clique_dispersao, "oferta": clique_oferta}
+    if ctx.triggered_id in cliques_em_livro:
+        id_livro, titulo = cliques_em_livro[ctx.triggered_id]["points"][0]["customdata"][:2]
         escolhidos, texto = livros[livros["id"] == id_livro], titulo
     elif ctx.triggered_id == "mapa":
         ponto = clique_mapa["points"][0]
@@ -153,9 +181,6 @@ def mostrar_livros(clique_distribuicao, clique_mapa, clique_linha, clique_disper
         ponto = clique_linha["points"][0]
         genero, ano = ponto["customdata"][0], ponto["x"]
         escolhidos, texto = livros[(livros["genero"] == genero) & (livros["ano"] == ano)], f"{genero} em {ano}"
-    elif ctx.triggered_id == "dispersao":
-        id_livro, titulo = clique_dispersao["points"][0]["customdata"][:2]
-        escolhidos, texto = livros[livros["id"] == id_livro], titulo
     escolhidos = escolhidos.sort_values("emprestimos", ascending=False)
     return f"{texto} ({len(escolhidos)} livro(s))", escolhidos[list(COLUNAS)].to_dict("records")
 
