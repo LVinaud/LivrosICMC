@@ -1,8 +1,5 @@
-"""
-Imprime os números para o relatório, a partir de dados/livros_tratados.csv.
-
-Uso: python estatisticas.py
-"""
+"""Imprime os números do relatório, a partir de dados/livros_tratados.csv.
+Uso: python estatisticas.py"""
 import os
 
 import pandas as pd
