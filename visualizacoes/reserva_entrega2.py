@@ -1,20 +1,11 @@
-"""
-Abas guardadas para a 2ª entrega: Linha do tempo e Idade × demanda. O app não usa este arquivo.
-
-Para trazer uma aba de volta:
-  1. Copie para app.py o bloco do eixo de anos, a figura e a aba dela.
-  2. Coloque a aba na lista de dcc.Tabs.
-  3. Acrescente o Input do gráfico no callback mostrar_livros, com a função de clique dela.
-
-Para conferir que o código continua funcionando: python reserva_entrega2.py
-"""
+"""Abas guardadas para a 2ª entrega (Linha do tempo e Idade × demanda); o app não usa este arquivo.
+Para trazer uma aba de volta, copie para app.py a figura, a aba e a função de clique dela."""
 import plotly.express as px
 from dash import dcc, html
 
 from app import CORES, MARCADORES, MARCAS, grafico_de_livros, livros, marcas_log
 
-# Poucos livros são anteriores a 1900. A linha do tempo e a dispersão abrem nesse ano para os outros não ficarem
-# espremidos; o clique duplo no gráfico mostra todos os anos.
+# Os gráficos abrem em 1900 porque há poucos livros antes disso; o clique duplo mostra todos os anos
 ANO_INICIAL = 1900
 eixo_de_anos = [ANO_INICIAL, livros["ano"].max() + 1]
 livros_antigos = (livros["ano"] < ANO_INICIAL).sum()
@@ -49,8 +40,7 @@ def livros_da_linha(clique):
 
 # Idade × demanda: ano de publicação x empréstimos, um ponto por livro
 pontos = livros.copy()
-# Muitos livros têm o mesmo ano e os mesmos empréstimos: cada pilha é distribuída por igual dentro do ano,
-# para dar para clicar em cada livro. Um livro sozinho fica exatamente no seu ano.
+# Livros com o mesmo ano e os mesmos empréstimos ficam lado a lado dentro do ano, para dar para clicar em cada um
 pilhas = pontos.groupby(["ano", "emprestimos"])
 pontos["ano_espalhado"] = pontos["ano"] + 0.8 * ((pilhas.cumcount() + 0.5) / pilhas["id"].transform("size") - 0.5)
 dispersao = grafico_de_livros(pontos, "ano_espalhado", "emprestimos_log",
