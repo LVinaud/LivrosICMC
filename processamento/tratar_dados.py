@@ -1,19 +1,5 @@
-"""
-Trata os dados brutos da coleta (dados/livros_icmc.csv) e gera dados/livros_tratados.csv,
-o arquivo usado pelas visualizações.
-
-Passos:
-  1. Tira o que não é livro: capítulos e artigos (páginas em intervalo, ex.: "p. 303-346").
-  2. Tira livros repetidos: a cópia da produção intelectual (nº de chamada PROD-...) quando o mesmo
-     livro já está no acervo.
-  3. Ano: o primeiro ano de 4 dígitos ("c2015" -> 2015). Livros sem ano saem.
-  4. País de publicação: pelo código MARC do registro (bl = Brasil); se vazio ou inválido, pela cidade.
-  5. Gênero: pelas palavras-chave dos assuntos.
-  6. Idioma: código -> nome ("por" -> "Português").
-  7. País do autor: pelo id, de dados/livros_autores.csv (gerado por nacionalidade_autores.py), se existir.
-
-Uso: python tratar_dados.py
-"""
+"""Trata os dados brutos (dados/livros_icmc.csv) e gera dados/livros_tratados.csv, usado pelo app.
+Uso: python tratar_dados.py"""
 import os
 import re
 
@@ -92,14 +78,14 @@ capitulos = livros["paginas"].map(eh_capitulo)
 livros = livros[~capitulos]
 print(f"1. capítulos e artigos removidos: {capitulos.sum()}")
 
-# 2. Cópia da produção intelectual (PROD-...) de um livro que já está no acervo
+# 2. Repetidos: cópia da produção intelectual (PROD-...) de um livro que já está no acervo
 titulo = livros["titulo"].str.lower().str.replace(r"\W+", " ", regex=True).str.strip()
 producao = livros["chamada_icmc"].str.startswith("PROD")
 repetidos = producao & titulo.isin(set(titulo[~producao]))
 livros = livros[~repetidos]
 print(f"2. cópias repetidas da produção intelectual removidas: {repetidos.sum()}")
 
-# 3. Ano
+# 3. Ano: o primeiro número de 4 dígitos ("c2015" -> 2015); livros sem ano saem
 livros["ano"] = pd.to_numeric(livros["ano"].str.extract(r"(\d{4})")[0], errors="coerce")
 sem_ano = livros["ano"].isna()
 livros = livros[~sem_ano].copy()
@@ -125,7 +111,7 @@ print(f"5. gêneros: {livros['genero'].value_counts().to_dict()}")
 # 6. Idioma
 livros["idioma"] = livros["idioma"].str.split(";").str[0].str.strip().map(lambda i: IDIOMAS.get(i, i))
 
-# 7. País do autor: vazio quando o arquivo não existe ou o livro não foi resolvido
+# 7. País do autor, de dados/livros_autores.csv: vazio se o arquivo não existir ou o livro não tiver país
 arquivo_autores = os.path.join(PASTA, "livros_autores.csv")
 livros["pais_autor"] = livros["pais_autor_iso3"] = ""
 if os.path.exists(arquivo_autores):
