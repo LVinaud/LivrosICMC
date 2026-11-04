@@ -62,7 +62,7 @@ por_ano = (livros.groupby(["ano", "genero"]).size().unstack(fill_value=0).reinde
 linha = px.line(por_ano, x="ano", y="livros", color="genero", symbol="genero", markers=True, custom_data=["genero"],
                 color_discrete_map=CORES, symbol_map=MARCADORES, category_orders={"genero": list(CORES)},
                 labels={"ano": "Ano de publicação", "livros": "Livros", "genero": "Gênero"})
-linha.update_layout(height=460, hovermode="x unified")  # o mouse num ano mostra todos os gêneros
+linha.update_layout(height=460, hovermode="closest")  # o clique pega o ponto clicado, não o ano inteiro
 
 # 4. Dispersão: ano de publicação x empréstimos, um ponto por livro
 pontos = livros.copy()
@@ -82,6 +82,7 @@ dispersao = px.scatter(pontos, x="ano_espalhado", y="emprestimos_log", color="ge
 dispersao.update_traces(marker=dict(size=8, opacity=0.75, line=dict(color="white", width=1)),
                         hovertemplate="<b>%{customdata[1]}</b><br>%{customdata[4]} · %{customdata[2]}"
                                       "<br>%{customdata[3]} empréstimos<extra></extra>")
+dispersao.update_xaxes(tickformat="d")  # anos sem casas decimais nem separador de milhar
 dispersao.update_yaxes(tickvals=[np.log10(m + 1) for m in marcas], ticktext=marcas)
 dispersao.update_layout(height=520)
 
