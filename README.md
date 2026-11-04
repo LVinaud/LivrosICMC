@@ -47,9 +47,9 @@ python analise/estatisticas.py
 Para refazer os dados (estes comandos substituem os CSVs de `dados/`):
 
 ```bash
-python coleta/coletar_livros_icmc.py           # cerca de 1h40
+python coleta/coletar_livros_icmc.py           # cerca de 4 horas (estimativa, sem XMLs já baixados)
 python processamento/tratar_dados.py
-python processamento/nacionalidade_autores.py  # cerca de 8 horas; lê o CSV do passo anterior
+python processamento/nacionalidade_autores.py  # cerca de 17 horas (estimativa); lê o CSV do passo anterior
 python processamento/tratar_dados.py           # junta o país do autor
 ```
 
