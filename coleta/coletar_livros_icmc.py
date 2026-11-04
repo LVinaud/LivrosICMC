@@ -14,7 +14,8 @@ entre o início das requisições, e os XMLs válidos são reutilizados do cache
 O Dedalus não é acessado.
 
 Limites: o site exige um termo de busca; usamos "a", que não garante encontrar
-todo o catálogo. Resultados acima do limite de paginação geram um aviso.
+todo o catálogo. Resultados acima do limite de paginação geram um aviso, e a
+paginação do site pode deixar de fora alguns livros (veja MAX_FALTANDO).
 Se alguma busca ou registro falhar, o CSV anterior é preservado; execute
 novamente para aproveitar os XMLs que já foram baixados.
 
@@ -43,6 +44,7 @@ BASE = "https://www.buscaintegrada.usp.br/primo_library/libweb/action/"
 PAUSA = 0.5  # intervalo global entre o início das requisições, mesmo em paralelo
 TRABALHADORES = 4
 LIMITE = 490  # o site não deixa paginar além de ~490 resultados por busca
+MAX_FALTANDO = 5  # IDs que podem faltar por busca sem interromper a coleta
 PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dados")
 NS = {"p": "http://www.exlibrisgroup.com/xsd/primo/primo_nm_bib"}
 USER_AGENT = "Projeto academico SCC0252 Visualizacao Computacional ICMC-USP"
@@ -144,7 +146,9 @@ def buscar_ids(periodo):
                 raise ValueError(f"{periodo}, página {pagina + 1}: paginação repetida")
             ids.extend(novos)
             vistos.update(novos)
-    if len(ids) < min(total, LIMITE):
+    # O site às vezes repete um livro em duas páginas, e outro fica de fora. Poucos faltando só aparecem
+    # na linha do log abaixo ("290 IDs coletados de 291"); muitos faltando indicam um problema de verdade.
+    if min(total, LIMITE) - len(ids) > MAX_FALTANDO:
         raise ValueError(f"{periodo}: esperados {min(total, LIMITE)} IDs, recebidos {len(ids)}")
     aviso = "  <- ACIMA DO LIMITE, alguns livros ficaram de fora" if total > LIMITE else ""
     print(f"{periodo}: {len(ids)} IDs coletados de {total} resultados{aviso}", flush=True)
