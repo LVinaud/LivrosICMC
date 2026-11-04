@@ -124,25 +124,29 @@ app.layout = html.Div(style={"fontFamily": "sans-serif", "maxWidth": "1200px", "
             html.P("Cada ponto é um livro, e quanto mais à direita, mais emprestado. A altura dentro da faixa do gênero "
                    "é sorteada, só para separar os pontos. A escala é logarítmica, e os livros sem empréstimo ficam "
                    "no 0. Os gêneros vão do que tem mais empréstimos para o que tem menos. Clique num ponto para ver "
-                   "o livro."),
+                   "o livro; nas regiões com muitos pontos, arraste sobre o gráfico para dar zoom (clique duplo volta)."),
             dcc.Graph(id="distribuicao", figure=distribuicao),
         ]),
         dcc.Tab(label="Origem", children=[
             html.H3("De onde vêm os livros do acervo?"),
-            html.P("Número de livros por país de publicação."),
+            html.P("Cada país é pintado pelo número de livros publicados lá: quanto mais escuro, mais livros. A escala "
+                   "de cor é logarítmica (1, 10, 100...) porque o Brasil tem muito mais livros que os outros países. "
+                   "Clique num país para ver os livros."),
             dcc.Graph(id="mapa", figure=mapa),
         ]),
         dcc.Tab(label="Linha do tempo", children=[
             html.H3("Quantos livros de cada gênero foram publicados por ano?"),
-            html.P("Clique num ponto para ver os livros daquele gênero e ano; clique num gênero da legenda para "
-                   "escondê-lo ou mostrá-lo."),
+            html.P("Cada linha é um gênero, e a altura mostra quantos livros dele foram publicados em cada ano. Clique "
+                   "num ponto para ver os livros daquele gênero e ano; clique num gênero da legenda para escondê-lo "
+                   "ou mostrá-lo."),
             dcc.Graph(id="linha", figure=linha),
         ]),
         dcc.Tab(label="Idade × demanda", children=[
             html.H3("Livros antigos ainda são usados?"),
-            html.P("Cada ponto é um livro. O eixo de empréstimos é logarítmico, e livros com o mesmo ano e os mesmos "
-                   "empréstimos aparecem lado a lado dentro do ano. Clique num ponto para ver o livro; nas regiões "
-                   "com muitos pontos, arraste sobre o gráfico para dar zoom (clique duplo volta)."),
+            html.P("Cada ponto é um livro: quanto mais à direita, mais recente; quanto mais alto, mais emprestado. Os "
+                   "empréstimos são o total acumulado, sem data, e o eixo é logarítmico. Livros com o mesmo ano e os "
+                   "mesmos empréstimos aparecem lado a lado dentro do ano. Clique num ponto para ver o livro; nas "
+                   "regiões com muitos pontos, arraste sobre o gráfico para dar zoom (clique duplo volta)."),
             dcc.Graph(id="dispersao", figure=dispersao),
         ]),
         dcc.Tab(label="Onde a oferta não acompanha a demanda?", children=[
@@ -150,7 +154,8 @@ app.layout = html.Div(style={"fontFamily": "sans-serif", "maxWidth": "1200px", "
             html.P("Cada ponto é um livro: quanto mais à esquerda, menos exemplares; quanto mais alto, mais empréstimos "
                    "por exemplar. O canto superior esquerdo reúne os livros muito emprestados e com poucas cópias. Os "
                    "dois eixos são logarítmicos, e os pontos são espalhados um pouco na horizontal para não ficarem um "
-                   f"sobre o outro. Clique num ponto para ver o livro. {len(livros) - len(com_exemplar)} livro(s) sem "
+                   "sobre o outro. Clique num ponto para ver o livro; nas regiões com muitos pontos, arraste sobre o "
+                   f"gráfico para dar zoom (clique duplo volta). {len(livros) - len(com_exemplar)} livro(s) sem "
                    "exemplar registrado não aparecem."),
             dcc.Graph(id="oferta", figure=oferta),
         ]),
