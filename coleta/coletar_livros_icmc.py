@@ -9,7 +9,7 @@ Fluxo:
   3. Salva tudo em dados/livros_icmc.csv.
 
 Os períodos e os XMLs são processados com até quatro trabalhadores. Cada busca
-tem sua própria sessão e paginação sequencial. Há uma pausa global de 1 segundo
+tem sua própria sessão e paginação sequencial. Há uma pausa global de 0,5 segundo
 entre o início das requisições, e os XMLs válidos são reutilizados do cache.
 O Dedalus não é acessado.
 
@@ -40,7 +40,7 @@ from threading import Lock, local
 import requests
 
 BASE = "https://www.buscaintegrada.usp.br/primo_library/libweb/action/"
-PAUSA = 1  # intervalo global entre o início das requisições, mesmo em paralelo
+PAUSA = 0.5  # intervalo global entre o início das requisições, mesmo em paralelo
 TRABALHADORES = 4
 LIMITE = 490  # o site não deixa paginar além de ~490 resultados por busca
 PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dados")
