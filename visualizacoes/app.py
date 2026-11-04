@@ -11,6 +11,7 @@ Lê dados/livros_tratados.csv (gerado por processamento/tratar_dados.py).
 Uso: python app.py   e abrir http://127.0.0.1:8050
 """
 import os
+import textwrap
 
 import numpy as np
 import pandas as pd
@@ -19,6 +20,13 @@ from dash import Dash, Input, Output, ctx, dash_table, dcc, html
 
 PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dados")
 livros = pd.read_csv(os.path.join(PASTA, "livros_tratados.csv"))
+
+# Aba de oferta: mínimo de empréstimos de um título para aparecer no gráfico e tamanho máximo dos nomes em destaque
+MINIMO_EMPRESTIMOS = 50
+TAMANHO_DO_NOME = 32
+# Os nomes ficam à direita do ponto. Estes se chocariam com os vizinhos, então sobem ou descem alguns pixels.
+AJUSTE_DOS_NOMES = {"Aprendendo Python": 6, "Fundamentos matemáticos para a…": 14, "Álgebra um curso de introdução": 6,
+                    "Organização estruturada de…": -12}
 
 # Uma cor por gênero, a mesma em todos os gráficos. Nesta ordem, cores vizinhas continuam
 # distinguíveis por quem tem daltonismo (verificado com um simulador de daltonismo).
@@ -34,14 +42,15 @@ MARCADORES = {"Computação": "circle", "Matemática": "diamond", "Educação": 
 MARCAS = [0, 1, 5, 10, 50, 100, 500, 1000, 5000]
 marcas_log = [np.log10(m + 1) for m in MARCAS]
 livros["emprestimos_log"] = np.log10(livros["emprestimos"] + 1)
-# Sem exemplar registrado não dá para dividir: fica vazio
-livros["por_exemplar"] = livros["emprestimos"] / livros["exemplares"].replace(0, np.nan)
+# Mesmo título = mesmas letras, sem diferenciar maiúsculas, acentos e pontuação
+livros["chave_titulo"] = (livros["titulo"].str.lower().str.normalize("NFKD").str.encode("ascii", "ignore")
+                          .str.decode("ascii").str.replace(r"\W+", " ", regex=True).str.strip())
 
 
 def grafico_de_livros(tabela, x, y, rotulos):
     """Um ponto por livro, com as mesmas cores, marcadores, texto do mouse e dados do clique em todas as abas."""
     figura = px.scatter(tabela, x=x, y=y, color="genero", symbol="genero",
-                        custom_data=["id", "titulo", "ano", "emprestimos", "genero", "exemplares", "por_exemplar"],
+                        custom_data=["id", "titulo", "ano", "emprestimos", "genero", "exemplares"],
                         color_discrete_map=CORES, symbol_map=MARCADORES, category_orders={"genero": list(CORES)},
                         labels={**rotulos, "genero": "Gênero"})
     # Sem contorno: com milhares de pontos, um contorno branco apaga as regiões densas
@@ -76,19 +85,33 @@ mapa.update_coloraxes(colorbar=dict(title="Livros", tickvals=[0, 1, 2, 3], tickt
 mapa.update_geos(fitbounds=False)  # sem isto, o Plotly enquadra só os países com dados e centra o mapa no Pacífico
 mapa.update_layout(height=520, margin=dict(l=0, r=0, t=0, b=0))
 
-# 3. Oferta x demanda: número de exemplares x empréstimos por exemplar, um ponto por livro
-com_exemplar = livros[livros["exemplares"] > 0].copy()
-com_exemplar["por_exemplar_log"] = np.log10(com_exemplar["por_exemplar"] + 1)
-# A maioria tem 1 exemplar: o jitter separa os pontos de cada coluna
-com_exemplar["exemplares_espalhados"] = com_exemplar["exemplares"] + sorteio.uniform(-0.3, 0.3, len(com_exemplar))
-oferta = grafico_de_livros(com_exemplar, "exemplares_espalhados", "por_exemplar_log",
-                           {"exemplares_espalhados": "Exemplares", "por_exemplar_log": "Empréstimos por exemplar"})
-oferta.update_traces(hovertemplate="<b>%{customdata[1]}</b><br>%{customdata[4]} · %{customdata[2]}<br>"
-                                   "%{customdata[5]} exemplar(es) · %{customdata[3]} empréstimos<br>"
-                                   "%{customdata[6]:.1f} empréstimos por exemplar<extra></extra>")
-oferta.update_xaxes(type="log", tickvals=[1, 2, 3, 5, 10, 20, 50, 100])
-oferta.update_yaxes(tickvals=marcas_log, ticktext=MARCAS)
-oferta.update_layout(height=520)
+# 3. Oferta x demanda: número de exemplares x empréstimos por exemplar, um ponto por título
+# Registros de mesmo título (edições, volumes) somam exemplares e empréstimos. O nome e o gênero mostrados são os do
+# registro mais emprestado.
+por_titulo = (livros.sort_values("emprestimos", ascending=False).groupby("chave_titulo", as_index=False)
+              .agg(titulo=("titulo", "first"), genero=("genero", "first"), registros=("id", "size"),
+                   exemplares=("exemplares", "sum"), emprestimos=("emprestimos", "sum")))
+# O mínimo também deixa de fora quem não tem exemplar registrado: nenhum desses livros tem empréstimos
+por_titulo = por_titulo[por_titulo["emprestimos"] >= MINIMO_EMPRESTIMOS].copy()
+por_titulo["por_exemplar"] = por_titulo["emprestimos"] / por_titulo["exemplares"]
+oferta = px.scatter(por_titulo, x="exemplares", y="por_exemplar", color="genero", symbol="genero",
+                    log_x=True, log_y=True,
+                    custom_data=["chave_titulo", "titulo", "genero", "registros", "exemplares", "emprestimos"],
+                    color_discrete_map=CORES, symbol_map=MARCADORES, category_orders={"genero": list(CORES)},
+                    labels={"exemplares": "Exemplares", "por_exemplar": "Empréstimos por exemplar", "genero": "Gênero"})
+oferta.update_traces(marker=dict(size=9, opacity=0.8, line=dict(width=0)),
+                     hovertemplate="<b>%{customdata[1]}</b><br>%{customdata[2]} · %{customdata[3]} registro(s)<br>"
+                                   "%{customdata[4]} exemplar(es) · %{customdata[5]} empréstimos<br>"
+                                   "%{y:.1f} empréstimos por exemplar<extra></extra>")
+oferta.update_xaxes(tickvals=[1, 2, 3, 5, 10, 20, 50, 100])
+oferta.update_yaxes(tickvals=[1, 2, 5, 10, 20, 50, 100])
+# Nome dos 10 títulos com mais empréstimos por exemplar. Em eixo log, a posição da anotação é o log do valor.
+for destaque in por_titulo.nlargest(10, "por_exemplar").itertuples():
+    nome = textwrap.shorten(destaque.titulo, TAMANHO_DO_NOME, placeholder="…")
+    oferta.add_annotation(x=np.log10(destaque.exemplares), y=np.log10(destaque.por_exemplar), text=nome,
+                          showarrow=False, xanchor="left", xshift=8, yshift=AJUSTE_DOS_NOMES.get(nome, 0),
+                          font=dict(size=11))
+oferta.update_layout(height=620)
 
 COLUNAS ={"titulo": "Título", "autores": "Autores", "ano": "Ano", "genero": "Gênero", "pais": "País",
            "idioma": "Idioma", "exemplares": "Exemplares", "emprestimos": "Empréstimos"}
@@ -115,12 +138,12 @@ app.layout = html.Div(style={"fontFamily": "sans-serif", "maxWidth": "1200px", "
         ]),
         dcc.Tab(label="Onde a oferta não acompanha a demanda?", children=[
             html.H3("Onde a oferta não acompanha a demanda?"),
-            html.P("Cada ponto é um livro: quanto mais à esquerda, menos exemplares; quanto mais alto, mais empréstimos "
-                   "por exemplar. O canto superior esquerdo reúne os livros muito emprestados e com poucas cópias. Os "
-                   "dois eixos são logarítmicos, e os pontos são espalhados um pouco na horizontal para não ficarem um "
-                   "sobre o outro. Clique num ponto para ver o livro; nas regiões com muitos pontos, arraste sobre o "
-                   f"gráfico para dar zoom (clique duplo volta). {len(livros) - len(com_exemplar)} livro(s) sem "
-                   "exemplar registrado não aparecem."),
+            html.P("Cada ponto é um título: os registros com o mesmo título, como edições e volumes, foram somados. Quanto "
+                   "mais à esquerda, menos exemplares; quanto mais alto, mais empréstimos por exemplar. O canto superior "
+                   "esquerdo reúne os títulos muito emprestados e com poucas cópias. Os dois eixos são logarítmicos. "
+                   f"Só aparecem os {len(por_titulo)} títulos com pelo menos {MINIMO_EMPRESTIMOS} empréstimos, e os 10 "
+                   "com mais empréstimos por exemplar têm o nome no gráfico. Clique num ponto para ver os livros "
+                   "daquele título."),
             dcc.Graph(id="oferta", figure=oferta),
         ]),
     ]),
@@ -138,14 +161,15 @@ app.layout = html.Div(style={"fontFamily": "sans-serif", "maxWidth": "1200px", "
 def mostrar_livros(clique_distribuicao, clique_mapa, clique_oferta, _):
     """Mostra na tabela os livros do último gráfico clicado."""
     escolhidos, texto = livros, "Todos os livros"
-    # Nestes gráficos, cada ponto é um livro
-    cliques_em_livro = {"distribuicao": clique_distribuicao, "oferta": clique_oferta}
-    if ctx.triggered_id in cliques_em_livro:
-        id_livro, titulo = cliques_em_livro[ctx.triggered_id]["points"][0]["customdata"][:2]
+    if ctx.triggered_id == "distribuicao":
+        id_livro, titulo = clique_distribuicao["points"][0]["customdata"][:2]
         escolhidos, texto = livros[livros["id"] == id_livro], titulo
     elif ctx.triggered_id == "mapa":
         ponto = clique_mapa["points"][0]
         escolhidos, texto = livros[livros["pais_iso3"] == ponto["location"]], f"Publicados em: {ponto['hovertext']}"
+    elif ctx.triggered_id == "oferta":
+        chave, titulo = clique_oferta["points"][0]["customdata"][:2]
+        escolhidos, texto = livros[livros["chave_titulo"] == chave], titulo
     escolhidos = escolhidos.sort_values("emprestimos", ascending=False)
     return f"{texto} ({len(escolhidos)} livro(s))", escolhidos[list(COLUNAS)].to_dict("records")
 
