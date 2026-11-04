@@ -38,6 +38,12 @@ livros["emprestimos_log"] = np.log10(livros["emprestimos"] + 1)
 # Sem exemplar registrado não dá para dividir: fica vazio
 livros["por_exemplar"] = livros["emprestimos"] / livros["exemplares"].replace(0, np.nan)
 
+# Poucos livros são anteriores a 1900. A linha do tempo e a dispersão abrem nesse ano para os outros não ficarem
+# espremidos; o clique duplo no gráfico mostra todos os anos.
+ANO_INICIAL = 1900
+eixo_de_anos = [ANO_INICIAL, livros["ano"].max() + 1]
+livros_antigos = (livros["ano"] < ANO_INICIAL).sum()
+
 
 def grafico_de_livros(tabela, x, y, rotulos):
     """Um ponto por livro, com as mesmas cores, marcadores, texto do mouse e dados do clique em todas as abas."""
@@ -84,6 +90,7 @@ por_ano = (livros.groupby(["ano", "genero"]).size().unstack(fill_value=0).reinde
 linha = px.line(por_ano, x="ano", y="livros", color="genero", symbol="genero", markers=True, custom_data=["genero"],
                 color_discrete_map=CORES, symbol_map=MARCADORES, category_orders={"genero": list(CORES)},
                 labels={"ano": "Ano de publicação", "livros": "Livros", "genero": "Gênero"})
+linha.update_xaxes(range=eixo_de_anos)
 linha.update_layout(height=460, hovermode="closest")  # o clique pega o ponto clicado, não o ano inteiro
 
 # 4. Dispersão: ano de publicação x empréstimos, um ponto por livro
@@ -94,7 +101,7 @@ pilhas = pontos.groupby(["ano", "emprestimos"])
 pontos["ano_espalhado"] = pontos["ano"] + 0.8 * ((pilhas.cumcount() + 0.5) / pilhas["id"].transform("size") - 0.5)
 dispersao = grafico_de_livros(pontos, "ano_espalhado", "emprestimos_log",
                               {"ano_espalhado": "Ano de publicação", "emprestimos_log": "Empréstimos"})
-dispersao.update_xaxes(tickformat="d")  # anos sem casas decimais nem separador de milhar
+dispersao.update_xaxes(tickformat="d", range=eixo_de_anos)  # anos sem casas decimais nem separador de milhar
 dispersao.update_yaxes(tickvals=marcas_log, ticktext=MARCAS)
 dispersao.update_layout(height=520)
 
@@ -139,7 +146,8 @@ app.layout = html.Div(style={"fontFamily": "sans-serif", "maxWidth": "1200px", "
             html.H3("Quantos livros de cada gênero foram publicados por ano?"),
             html.P("Cada linha é um gênero, e a altura mostra quantos livros dele foram publicados em cada ano. Clique "
                    "num ponto para ver os livros daquele gênero e ano; clique num gênero da legenda para escondê-lo "
-                   "ou mostrá-lo."),
+                   f"ou mostrá-lo. O gráfico abre em {ANO_INICIAL}; clique duas vezes nele para ver também os "
+                   f"{livros_antigos} livros mais antigos."),
             dcc.Graph(id="linha", figure=linha),
         ]),
         dcc.Tab(label="Idade × demanda", children=[
@@ -147,7 +155,9 @@ app.layout = html.Div(style={"fontFamily": "sans-serif", "maxWidth": "1200px", "
             html.P("Cada ponto é um livro: quanto mais à direita, mais recente; quanto mais alto, mais emprestado. Os "
                    "empréstimos são o total acumulado, sem data, e o eixo é logarítmico. Livros com o mesmo ano e os "
                    "mesmos empréstimos aparecem lado a lado dentro do ano. Clique num ponto para ver o livro; nas "
-                   "regiões com muitos pontos, arraste sobre o gráfico para dar zoom (clique duplo volta)."),
+                   "regiões com muitos pontos, arraste sobre o gráfico para dar zoom (clique duplo volta). O gráfico "
+                   f"abre em {ANO_INICIAL}; clique duas vezes nele para ver também os {livros_antigos} livros mais "
+                   "antigos."),
             dcc.Graph(id="dispersao", figure=dispersao),
         ]),
         dcc.Tab(label="Onde a oferta não acompanha a demanda?", children=[
