@@ -1,15 +1,5 @@
-"""
-Visualizações dos livros da Biblioteca do ICMC (entrega 1).
-
-- Empréstimos: strip plot dos empréstimos de cada livro, por gênero.
-- Origem: mapa com o número de livros por país de publicação.
-- Oferta × demanda: dispersão entre o número de exemplares e os empréstimos por exemplar.
-Clicar num gráfico mostra os livros correspondentes na tabela no fim da página.
-As abas Linha do tempo e Idade × demanda estão guardadas em reserva_entrega2.py.
-
-Lê dados/livros_tratados.csv (gerado por processamento/tratar_dados.py).
-Uso: python app.py   e abrir http://127.0.0.1:8050
-"""
+"""App em Dash com os livros da Biblioteca do ICMC: abas Empréstimos, Origem e Oferta × demanda.
+Lê dados/livros_tratados.csv. Uso: python app.py e abrir http://127.0.0.1:8050"""
 import os
 import textwrap
 
@@ -21,24 +11,22 @@ from dash import Dash, Input, Output, ctx, dash_table, dcc, html
 PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dados")
 livros = pd.read_csv(os.path.join(PASTA, "livros_tratados.csv"))
 
-# Aba de oferta: mínimo de empréstimos de um título para aparecer no gráfico e tamanho máximo dos nomes em destaque
+# Aba de oferta: mínimo de empréstimos para um título aparecer e tamanho máximo dos nomes em destaque
 MINIMO_EMPRESTIMOS = 50
 TAMANHO_DO_NOME = 32
-# Os nomes ficam à direita do ponto. Estes se chocariam com os vizinhos, então sobem ou descem alguns pixels.
+# Estes nomes se chocariam com os vizinhos, então sobem ou descem alguns pixels
 AJUSTE_DOS_NOMES = {"Aprendendo Python": 6, "Fundamentos matemáticos para a…": 14, "Álgebra um curso de introdução": 6,
                     "Organização estruturada de…": -12}
 
-# Uma cor por gênero, a mesma em todos os gráficos. Nesta ordem, cores vizinhas continuam
-# distinguíveis por quem tem daltonismo (verificado com um simulador de daltonismo).
+# Uma cor por gênero; nesta ordem, cores vizinhas continuam distinguíveis por quem tem daltonismo
 CORES = {"Computação": "#2a78d6", "Matemática": "#eb6834", "Educação": "#1baf7a", "Literatura": "#eda100",
          "História e biografias": "#e87ba4", "Estatística": "#008300", "Outros": "#a3a29c"}
-# Um marcador por gênero, para distinguir os gêneros que se misturam num mesmo gráfico.
-# Sem esta lista, o Plotly repete os marcadores a partir do 6º gênero.
+# Um marcador por gênero; sem esta lista, o Plotly repete os marcadores a partir do 6º gênero
 MARCADORES = {"Computação": "circle", "Matemática": "diamond", "Educação": "square", "Literatura": "x",
               "História e biografias": "cross", "Estatística": "triangle-up", "Outros": "star"}
 
-# Escala logarítmica nos empréstimos, porque a maioria tem poucos e poucos têm milhares. Somamos 1 porque log de 0
-# não existe; assim os livros sem empréstimo aparecem, e as marcas do eixo mostram o número real.
+# Empréstimos em escala log, porque a maioria tem poucos e poucos têm milhares. Somamos 1 porque log de 0 não
+# existe; assim os livros sem empréstimo aparecem, e as marcas do eixo mostram o número real.
 MARCAS = [0, 1, 5, 10, 50, 100, 500, 1000, 5000]
 marcas_log = [np.log10(m + 1) for m in MARCAS]
 livros["emprestimos_log"] = np.log10(livros["emprestimos"] + 1)
@@ -60,12 +48,10 @@ def grafico_de_livros(tabela, x, y, rotulos):
     return figura
 
 
-# 1. Strip plot: empréstimos por gênero, um ponto por livro
-# Gêneros do que tem mais empréstimos (em cima) para o que tem menos
+# 1. Strip plot: empréstimos por gênero, um ponto por livro. Gêneros com mais empréstimos ficam em cima.
 ordem_generos = livros.groupby("genero")["emprestimos"].sum().sort_values(ascending=False).index.tolist()
 faixas = livros.copy()
-# Jitter: cada livro cai numa altura sorteada dentro da faixa do gênero, para os pontos não ficarem um sobre
-# o outro. A semente fixa mantém os pontos sempre no mesmo lugar.
+# Jitter: altura sorteada dentro da faixa do gênero; a semente fixa mantém os pontos sempre no mesmo lugar
 sorteio = np.random.default_rng(0)
 faixas["posicao"] = faixas["genero"].map(ordem_generos.index) + sorteio.uniform(-0.35, 0.35, len(faixas))
 distribuicao = grafico_de_livros(faixas, "emprestimos_log", "posicao", {"emprestimos_log": "Empréstimos", "posicao": ""})
@@ -74,8 +60,7 @@ distribuicao.update_yaxes(tickvals=list(range(len(ordem_generos))), ticktext=ord
                           showgrid=False, zeroline=False)
 distribuicao.update_layout(height=620, showlegend=False)  # o eixo já diz o gênero de cada faixa
 
-# 2. Mapa: livros por país de publicação. A cor usa escala logarítmica (1, 10, 100...) porque poucos países
-#    concentram a maioria dos livros; numa escala comum todos os outros ficariam iguais.
+# 2. Mapa: livros por país de publicação. Cor em escala log, porque poucos países concentram a maioria dos livros.
 por_pais = livros.groupby(["pais_iso3", "pais"]).size().reset_index(name="livros")
 mapa = px.choropleth(por_pais, locations="pais_iso3", color=np.log10(por_pais["livros"]), hover_name="pais",
                      custom_data=["livros"], projection="natural earth",
@@ -85,9 +70,8 @@ mapa.update_coloraxes(colorbar=dict(title="Livros", tickvals=[0, 1, 2, 3], tickt
 mapa.update_geos(fitbounds=False)  # sem isto, o Plotly enquadra só os países com dados e centra o mapa no Pacífico
 mapa.update_layout(height=520, margin=dict(l=0, r=0, t=0, b=0))
 
-# 3. Oferta x demanda: número de exemplares x empréstimos por exemplar, um ponto por título
-# Registros de mesmo título (edições, volumes) somam exemplares e empréstimos. O nome e o gênero mostrados são os do
-# registro mais emprestado.
+# 3. Oferta x demanda: exemplares x empréstimos por exemplar, um ponto por título.
+# Registros de mesmo título somam exemplares e empréstimos; nome e gênero vêm do registro mais emprestado.
 por_titulo = (livros.sort_values("emprestimos", ascending=False).groupby("chave_titulo", as_index=False)
               .agg(titulo=("titulo", "first"), genero=("genero", "first"), registros=("id", "size"),
                    exemplares=("exemplares", "sum"), emprestimos=("emprestimos", "sum")))
@@ -105,7 +89,7 @@ oferta.update_traces(marker=dict(size=9, opacity=0.8, line=dict(width=0)),
                                    "%{y:.1f} empréstimos por exemplar<extra></extra>")
 oferta.update_xaxes(tickvals=[1, 2, 3, 5, 10, 20, 50, 100])
 oferta.update_yaxes(tickvals=[1, 2, 5, 10, 20, 50, 100])
-# Nome dos 10 títulos com mais empréstimos por exemplar. Em eixo log, a posição da anotação é o log do valor.
+# Nome dos 10 títulos com mais empréstimos por exemplar; em eixo log, a anotação usa o log da posição
 for destaque in por_titulo.nlargest(10, "por_exemplar").itertuples():
     nome = textwrap.shorten(destaque.titulo, TAMANHO_DO_NOME, placeholder="…")
     oferta.add_annotation(x=np.log10(destaque.exemplares), y=np.log10(destaque.por_exemplar), text=nome,
@@ -113,7 +97,7 @@ for destaque in por_titulo.nlargest(10, "por_exemplar").itertuples():
                           font=dict(size=11))
 oferta.update_layout(height=620)
 
-COLUNAS ={"titulo": "Título", "autores": "Autores", "ano": "Ano", "genero": "Gênero", "pais": "País",
+COLUNAS = {"titulo": "Título", "autores": "Autores", "ano": "Ano", "genero": "Gênero", "pais": "País",
            "idioma": "Idioma", "exemplares": "Exemplares", "emprestimos": "Empréstimos"}
 
 app = Dash(__name__, title="Livros do ICMC")
