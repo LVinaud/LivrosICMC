@@ -3,10 +3,9 @@ Visualizações dos livros da Biblioteca do ICMC (entrega 1).
 
 - Empréstimos: strip plot dos empréstimos de cada livro, por gênero.
 - Origem: mapa com o número de livros por país de publicação.
-- Linha do tempo: livros publicados por ano e gênero.
-- Idade × demanda: dispersão entre o ano de publicação e os empréstimos de cada livro.
 - Oferta × demanda: dispersão entre o número de exemplares e os empréstimos por exemplar.
 Clicar num gráfico mostra os livros correspondentes na tabela no fim da página.
+As abas Linha do tempo e Idade × demanda estão guardadas em reserva_entrega2.py.
 
 Lê dados/livros_tratados.csv (gerado por processamento/tratar_dados.py).
 Uso: python app.py   e abrir http://127.0.0.1:8050
@@ -25,7 +24,7 @@ livros = pd.read_csv(os.path.join(PASTA, "livros_tratados.csv"))
 # distinguíveis por quem tem daltonismo (verificado com um simulador de daltonismo).
 CORES = {"Computação": "#2a78d6", "Matemática": "#eb6834", "Educação": "#1baf7a", "Literatura": "#eda100",
          "História e biografias": "#e87ba4", "Estatística": "#008300", "Outros": "#a3a29c"}
-# Um marcador por gênero na linha do tempo e na dispersão, onde os gêneros se misturam.
+# Um marcador por gênero, para distinguir os gêneros que se misturam num mesmo gráfico.
 # Sem esta lista, o Plotly repete os marcadores a partir do 6º gênero.
 MARCADORES = {"Computação": "circle", "Matemática": "diamond", "Educação": "square", "Literatura": "x",
               "História e biografias": "cross", "Estatística": "triangle-up", "Outros": "star"}
@@ -37,12 +36,6 @@ marcas_log = [np.log10(m + 1) for m in MARCAS]
 livros["emprestimos_log"] = np.log10(livros["emprestimos"] + 1)
 # Sem exemplar registrado não dá para dividir: fica vazio
 livros["por_exemplar"] = livros["emprestimos"] / livros["exemplares"].replace(0, np.nan)
-
-# Poucos livros são anteriores a 1900. A linha do tempo e a dispersão abrem nesse ano para os outros não ficarem
-# espremidos; o clique duplo no gráfico mostra todos os anos.
-ANO_INICIAL = 1900
-eixo_de_anos = [ANO_INICIAL, livros["ano"].max() + 1]
-livros_antigos = (livros["ano"] < ANO_INICIAL).sum()
 
 
 def grafico_de_livros(tabela, x, y, rotulos):
@@ -83,30 +76,7 @@ mapa.update_coloraxes(colorbar=dict(title="Livros", tickvals=[0, 1, 2, 3], tickt
 mapa.update_geos(fitbounds=False)  # sem isto, o Plotly enquadra só os países com dados e centra o mapa no Pacífico
 mapa.update_layout(height=520, margin=dict(l=0, r=0, t=0, b=0))
 
-# 3. Linha do tempo: livros publicados por ano, uma linha por gênero
-anos = range(livros["ano"].min(), livros["ano"].max() + 1)
-# Tabela ano x gênero com 0 nos anos sem livro (senão a linha ligaria direto os anos com livros)
-por_ano = (livros.groupby(["ano", "genero"]).size().unstack(fill_value=0).reindex(anos, fill_value=0)
-           .stack().reset_index(name="livros"))
-linha = px.line(por_ano, x="ano", y="livros", color="genero", symbol="genero", markers=True, custom_data=["genero"],
-                color_discrete_map=CORES, symbol_map=MARCADORES, category_orders={"genero": list(CORES)},
-                labels={"ano": "Ano de publicação", "livros": "Livros", "genero": "Gênero"})
-linha.update_xaxes(range=eixo_de_anos)
-linha.update_layout(height=460, hovermode="closest")  # o clique pega o ponto clicado, não o ano inteiro
-
-# 4. Dispersão: ano de publicação x empréstimos, um ponto por livro
-pontos = livros.copy()
-# Muitos livros têm o mesmo ano e os mesmos empréstimos: cada pilha é distribuída por igual dentro do ano,
-# para dar para clicar em cada livro. Um livro sozinho fica exatamente no seu ano.
-pilhas = pontos.groupby(["ano", "emprestimos"])
-pontos["ano_espalhado"] = pontos["ano"] + 0.8 * ((pilhas.cumcount() + 0.5) / pilhas["id"].transform("size") - 0.5)
-dispersao = grafico_de_livros(pontos, "ano_espalhado", "emprestimos_log",
-                              {"ano_espalhado": "Ano de publicação", "emprestimos_log": "Empréstimos"})
-dispersao.update_xaxes(tickformat="d", range=eixo_de_anos)  # anos sem casas decimais nem separador de milhar
-dispersao.update_yaxes(tickvals=marcas_log, ticktext=MARCAS)
-dispersao.update_layout(height=520)
-
-# 5. Oferta x demanda: número de exemplares x empréstimos por exemplar, um ponto por livro
+# 3. Oferta x demanda: número de exemplares x empréstimos por exemplar, um ponto por livro
 com_exemplar = livros[livros["exemplares"] > 0].copy()
 com_exemplar["por_exemplar_log"] = np.log10(com_exemplar["por_exemplar"] + 1)
 # A maioria tem 1 exemplar: o jitter separa os pontos de cada coluna
@@ -143,24 +113,6 @@ app.layout = html.Div(style={"fontFamily": "sans-serif", "maxWidth": "1200px", "
                    "num país para ver os livros."),
             dcc.Graph(id="mapa", figure=mapa),
         ]),
-        dcc.Tab(label="Linha do tempo", children=[
-            html.H3("Quantos livros de cada gênero foram publicados por ano?"),
-            html.P("Cada linha é um gênero, e a altura mostra quantos livros dele foram publicados em cada ano. Clique "
-                   "num ponto para ver os livros daquele gênero e ano; clique num gênero da legenda para escondê-lo "
-                   f"ou mostrá-lo. O gráfico abre em {ANO_INICIAL}; clique duas vezes nele para ver também os "
-                   f"{livros_antigos} livros mais antigos."),
-            dcc.Graph(id="linha", figure=linha),
-        ]),
-        dcc.Tab(label="Idade × demanda", children=[
-            html.H3("Livros antigos ainda são usados?"),
-            html.P("Cada ponto é um livro: quanto mais à direita, mais recente; quanto mais alto, mais emprestado. Os "
-                   "empréstimos são o total acumulado, sem data, e o eixo é logarítmico. Livros com o mesmo ano e os "
-                   "mesmos empréstimos aparecem lado a lado dentro do ano. Clique num ponto para ver o livro; nas "
-                   "regiões com muitos pontos, arraste sobre o gráfico para dar zoom (clique duplo volta). O gráfico "
-                   f"abre em {ANO_INICIAL}; clique duas vezes nele para ver também os {livros_antigos} livros mais "
-                   "antigos."),
-            dcc.Graph(id="dispersao", figure=dispersao),
-        ]),
         dcc.Tab(label="Onde a oferta não acompanha a demanda?", children=[
             html.H3("Onde a oferta não acompanha a demanda?"),
             html.P("Cada ponto é um livro: quanto mais à esquerda, menos exemplares; quanto mais alto, mais empréstimos "
@@ -181,23 +133,19 @@ app.layout = html.Div(style={"fontFamily": "sans-serif", "maxWidth": "1200px", "
 
 
 @app.callback(Output("titulo-tabela", "children"), Output("tabela", "data"),
-              Input("distribuicao", "clickData"), Input("mapa", "clickData"), Input("linha", "clickData"),
-              Input("dispersao", "clickData"), Input("oferta", "clickData"), Input("limpar", "n_clicks"))
-def mostrar_livros(clique_distribuicao, clique_mapa, clique_linha, clique_dispersao, clique_oferta, _):
+              Input("distribuicao", "clickData"), Input("mapa", "clickData"), Input("oferta", "clickData"),
+              Input("limpar", "n_clicks"))
+def mostrar_livros(clique_distribuicao, clique_mapa, clique_oferta, _):
     """Mostra na tabela os livros do último gráfico clicado."""
     escolhidos, texto = livros, "Todos os livros"
     # Nestes gráficos, cada ponto é um livro
-    cliques_em_livro = {"distribuicao": clique_distribuicao, "dispersao": clique_dispersao, "oferta": clique_oferta}
+    cliques_em_livro = {"distribuicao": clique_distribuicao, "oferta": clique_oferta}
     if ctx.triggered_id in cliques_em_livro:
         id_livro, titulo = cliques_em_livro[ctx.triggered_id]["points"][0]["customdata"][:2]
         escolhidos, texto = livros[livros["id"] == id_livro], titulo
     elif ctx.triggered_id == "mapa":
         ponto = clique_mapa["points"][0]
         escolhidos, texto = livros[livros["pais_iso3"] == ponto["location"]], f"Publicados em: {ponto['hovertext']}"
-    elif ctx.triggered_id == "linha":
-        ponto = clique_linha["points"][0]
-        genero, ano = ponto["customdata"][0], ponto["x"]
-        escolhidos, texto = livros[(livros["genero"] == genero) & (livros["ano"] == ano)], f"{genero} em {ano}"
     escolhidos = escolhidos.sort_values("emprestimos", ascending=False)
     return f"{texto} ({len(escolhidos)} livro(s))", escolhidos[list(COLUNAS)].to_dict("records")
 
