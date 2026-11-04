@@ -1,7 +1,6 @@
 """App em Dash com os livros da Biblioteca do ICMC: abas Empréstimos, Origem e Oferta × demanda.
 Lê dados/livros_tratados.csv. Uso: python app.py e abrir http://127.0.0.1:8050"""
 import os
-import textwrap
 
 import numpy as np
 import pandas as pd
@@ -11,14 +10,7 @@ from dash import Dash, Input, Output, ctx, dash_table, dcc, html
 PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dados")
 livros = pd.read_csv(os.path.join(PASTA, "livros_tratados.csv"))
 
-# Aba de oferta: mínimo de empréstimos para um título aparecer, máximo de exemplares para ter o nome no gráfico
-# e tamanho máximo dos nomes
-MINIMO_EMPRESTIMOS = 50
-MAXIMO_EXEMPLARES_COM_NOME = 3
-TAMANHO_DO_NOME = 32
-# Estes nomes se chocariam com os vizinhos, então sobem ou descem alguns pixels
-AJUSTE_DOS_NOMES = {"Aprendendo Python": 6, "Fundamentos matemáticos para a…": 14, "Álgebra um curso de introdução": 6,
-                    "Organização estruturada de…": -12}
+MINIMO_EMPRESTIMOS = 50  # aba de oferta: mínimo de empréstimos para um título aparecer
 
 # Uma cor por gênero; nesta ordem, cores vizinhas continuam distinguíveis por quem tem daltonismo
 CORES = {"Computação": "#2a78d6", "Matemática": "#eb6834", "Educação": "#1baf7a", "Literatura": "#eda100",
@@ -91,14 +83,6 @@ oferta.update_traces(marker=dict(size=9, opacity=0.8, line=dict(width=0)),
                                    "%{y:.1f} empréstimos por exemplar<extra></extra>")
 oferta.update_xaxes(tickvals=[1, 2, 3, 5, 10, 20, 50, 100])
 oferta.update_yaxes(tickvals=[1, 2, 5, 10, 20, 50, 100])
-# Nome só nos títulos com poucas cópias entre os 10 com mais empréstimos por exemplar.
-# Em eixo log, a anotação usa o log da posição.
-maiores = por_titulo.nlargest(10, "por_exemplar")
-for destaque in maiores[maiores["exemplares"] <= MAXIMO_EXEMPLARES_COM_NOME].itertuples():
-    nome = textwrap.shorten(destaque.titulo, TAMANHO_DO_NOME, placeholder="…")
-    oferta.add_annotation(x=np.log10(destaque.exemplares), y=np.log10(destaque.por_exemplar), text=nome,
-                          showarrow=False, xanchor="left", xshift=8, yshift=AJUSTE_DOS_NOMES.get(nome, 0),
-                          font=dict(size=11))
 oferta.update_layout(height=620)
 
 COLUNAS = {"titulo": "Título", "autores": "Autores", "ano": "Ano", "genero": "Gênero", "pais": "País",
@@ -129,10 +113,8 @@ app.layout = html.Div(style={"fontFamily": "sans-serif", "maxWidth": "1200px", "
             html.P("Cada ponto é um título: os registros com o mesmo título, como edições e volumes, foram somados. Quanto "
                    "mais à esquerda, menos exemplares; quanto mais alto, mais empréstimos por exemplar. O canto superior "
                    "esquerdo reúne os títulos muito emprestados e com poucas cópias. Os dois eixos são logarítmicos. "
-                   f"Só aparecem os {len(por_titulo)} títulos com pelo menos {MINIMO_EMPRESTIMOS} empréstimos. Entre os "
-                   f"10 com mais empréstimos por exemplar, os que têm até {MAXIMO_EXEMPLARES_COM_NOME} exemplares têm o "
-                   "nome no gráfico; passe o mouse sobre qualquer ponto para ver o nome do título. Clique num ponto para "
-                   "ver os livros daquele título."),
+                   f"Só aparecem os {len(por_titulo)} títulos com pelo menos {MINIMO_EMPRESTIMOS} empréstimos. Passe o "
+                   "mouse sobre um ponto para ver o nome do título e clique para ver os livros dele na tabela."),
             dcc.Graph(id="oferta", figure=oferta),
         ]),
     ]),

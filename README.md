@@ -11,9 +11,8 @@ O app tem três abas, e clicar num gráfico mostra os livros correspondentes na 
 - **Empréstimos:** strip plot dos empréstimos por gênero, com um ponto por livro.
 - **Origem:** mapa com o número de livros por país de publicação.
 - **Onde a oferta não acompanha a demanda?:** dispersão entre o número de exemplares e os empréstimos por exemplar. Cada
-  ponto é um título, somando os registros de mesmo título. Só aparecem os títulos com pelo menos 50 empréstimos. Entre os
-  10 com mais empréstimos por exemplar, os que têm até 3 exemplares têm o nome no gráfico; os outros nomes aparecem ao
-  passar o mouse.
+  ponto é um título, somando os registros de mesmo título. Só aparecem os títulos com pelo menos 50 empréstimos, e o nome
+  aparece ao passar o mouse.
 
 ## Pastas
 
