@@ -1,6 +1,13 @@
 # País dos autores
 
-Abra `nacionalidade_autores.ipynb` e execute as células em ordem.
+Análise exploratória: o grupo decidiu não usar o país do autor nesta entrega, e o app não lê estes arquivos.
+
+- `nacionalidade_autores.ipynb`: notebook original de Bruno Figueiredo Lima.
+- `nacionalidade_autores.py`: versão em script, sequencial e simplificada, baseada no notebook. Lê
+  `dados/livros_tratados.csv`. Para testar sem salvar: `python analise_nacionalidades/nacionalidade_autores.py 20`.
+- `livros_autores.csv`: resultado da versão em script para os 10.382 livros, com país em 654 deles.
+
+Para usar o notebook, abra `nacionalidade_autores.ipynb` e execute as células em ordem.
 
 ```bash
 python3 -m venv .venv
@@ -10,7 +17,7 @@ python -m jupyter lab analise_nacionalidades/nacionalidade_autores.ipynb
 ```
 
 No VS Code, selecione o kernel desse ambiente. Use `LIMITE = 5` para testar
-e `LIMITE = None` para processar todos e salvar `dados/livros_autores.csv`.
+e `LIMITE = None` para processar todos e salvar `analise_nacionalidades/livros_autores.csv`.
 
 Fluxo: ISBN (ou busca por título + autor) → primeiro autor nas APIs de livros
 → identificador de autor → cidadania/nacionalidade → país de nascimento.
@@ -38,4 +45,4 @@ Referência: [limites da Open Library](https://openlibrary.org/developers/api#ra
 
 O CSV de autores representa a última execução da análise. Depois de atualizar
 o catálogo em `dados/livros_icmc.csv`, execute o notebook novamente para
-atualizar `dados/livros_autores.csv`; os resultados não são acrescentados automaticamente.
+atualizar `analise_nacionalidades/livros_autores.csv`; os resultados não são acrescentados automaticamente.

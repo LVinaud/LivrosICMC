@@ -1,5 +1,5 @@
-"""Procura o país do primeiro autor de cada livro e gera dados/livros_autores.csv.
-Baseado no notebook analise_nacionalidades/nacionalidade_autores.ipynb, de Bruno Figueiredo Lima."""
+"""Análise exploratória: procura o país do primeiro autor de cada livro e gera livros_autores.csv nesta pasta.
+Baseado no notebook nacionalidade_autores.ipynb, de Bruno Figueiredo Lima."""
 import os
 import re
 import sys
@@ -10,8 +10,8 @@ import pandas as pd
 import pycountry
 import requests
 
-PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dados")
-ENTRADA = os.path.join(PASTA, "livros_tratados.csv")
+PASTA = os.path.dirname(os.path.abspath(__file__))
+ENTRADA = os.path.join(PASTA, "..", "dados", "livros_tratados.csv")
 SAIDA = os.path.join(PASTA, "livros_autores.csv")
 SALVAR_A_CADA = 200  # livros; se a execução cair no meio, o que já foi feito não se perde
 CABECALHOS = {"User-Agent": "LivrosICMC/1.0 (https://github.com/LVinaud/LivrosICMC)"}

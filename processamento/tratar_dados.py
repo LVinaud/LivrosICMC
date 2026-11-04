@@ -111,18 +111,8 @@ print(f"5. gêneros: {livros['genero'].value_counts().to_dict()}")
 # 6. Idioma
 livros["idioma"] = livros["idioma"].str.split(";").str[0].str.strip().map(lambda i: IDIOMAS.get(i, i))
 
-# 7. País do autor, de dados/livros_autores.csv: vazio se o arquivo não existir ou o livro não tiver país
-arquivo_autores = os.path.join(PASTA, "livros_autores.csv")
-livros["pais_autor"] = livros["pais_autor_iso3"] = ""
-if os.path.exists(arquivo_autores):
-    autores = pd.read_csv(arquivo_autores, dtype=str).fillna("").set_index("id")
-    livros["pais_autor"] = livros["id"].map(autores["pais"]).fillna("")
-    livros["pais_autor_iso3"] = livros["id"].map(autores["pais_iso3"]).fillna("")
-print(f"7. país do autor: {(livros['pais_autor'] != '').sum()} de {len(livros)}")
-
 livros = livros.rename(columns={"exemplares_icmc": "exemplares", "emprestimos_icmc": "emprestimos"})
-colunas = ["id", "titulo", "autores", "ano", "genero", "assuntos", "pais", "pais_iso3", "pais_autor",
-           "pais_autor_iso3", "local_publicacao", "editora", "idioma", "isbn", "chamada_icmc", "exemplares",
-           "emprestimos"]
+colunas = ["id", "titulo", "autores", "ano", "genero", "assuntos", "pais", "pais_iso3", "local_publicacao", "editora",
+           "idioma", "isbn", "chamada_icmc", "exemplares", "emprestimos"]
 livros[colunas].to_csv(os.path.join(PASTA, "livros_tratados.csv"), index=False)
 print(f"{len(livros)} livros salvos em dados/livros_tratados.csv")

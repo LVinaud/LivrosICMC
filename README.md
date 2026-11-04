@@ -19,11 +19,11 @@ O app tem três abas, e clicar num gráfico mostra os livros correspondentes na 
 | Pasta | O que tem |
 |---|---|
 | `coleta/` | `coletar_livros_icmc.py`: baixa os registros da Busca Integrada e gera `dados/livros_icmc.csv`. |
-| `processamento/` | `tratar_dados.py`: tira o que não é livro e os repetidos, define ano, país, gênero e idioma, junta o país do autor e gera `dados/livros_tratados.csv`. `nacionalidade_autores.py`: procura o país do primeiro autor em APIs externas e gera `dados/livros_autores.csv`. |
-| `dados/` | `livros_icmc.csv` (registros brutos), `livros_tratados.csv` (usado pelo app) e `livros_autores.csv` (país do primeiro autor, encontrado em 654 livros; o app não usa). |
+| `processamento/` | `tratar_dados.py`: tira o que não é livro e os repetidos, define ano, país de publicação, gênero e idioma, e gera `dados/livros_tratados.csv`. |
+| `dados/` | `livros_icmc.csv` (registros brutos) e `livros_tratados.csv` (usado pelo app). |
 | `visualizacoes/` | `app.py`: o app em Dash. `reserva_entrega2.py`: código das abas Linha do tempo e Idade × demanda, guardado para a 2ª entrega; o app não usa. |
 | `analise/` | `estatisticas.py`: imprime os números do relatório. |
-| `analise_nacionalidades/` | Notebook original de Bruno Figueiredo Lima, em que `nacionalidade_autores.py` se baseia. Tem README e dependências próprios. |
+| `analise_nacionalidades/` | Análise exploratória do país dos autores, que o app não usa: o notebook original de Bruno Figueiredo Lima, `nacionalidade_autores.py` (baseado nele) e `livros_autores.csv` (país do primeiro autor, encontrado em 654 livros). Tem README e dependências próprios. |
 
 ## Como rodar
 
@@ -47,10 +47,8 @@ python analise/estatisticas.py
 Para refazer os dados (estes comandos substituem os CSVs de `dados/`):
 
 ```bash
-python coleta/coletar_livros_icmc.py           # cerca de 4 horas (estimativa, sem XMLs já baixados)
+python coleta/coletar_livros_icmc.py  # cerca de 4 horas (estimativa, sem XMLs já baixados)
 python processamento/tratar_dados.py
-python processamento/nacionalidade_autores.py  # cerca de 17 horas (estimativa); lê o CSV do passo anterior
-python processamento/tratar_dados.py           # junta o país do autor
 ```
 
 Para coletar só um período, passe os dois anos: `python coleta/coletar_livros_icmc.py 2015 2025`. Os XMLs baixados

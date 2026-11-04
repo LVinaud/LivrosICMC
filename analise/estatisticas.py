@@ -46,10 +46,6 @@ print("\n== Livros por década ==")
 for decada, quantidade in (livros["ano"] // 10 * 10).value_counts().sort_index().items():
     print(f"{decada}: {quantidade}")
 
-print("\n== Cobertura da nacionalidade dos autores ==")
-com_pais_autor = livros["pais_autor"].notna()
-print(f"{com_pais_autor.sum()} de {len(livros)} ({com_pais_autor.mean():.1%})")
-
 print("\n== 10 livros com mais empréstimos por exemplar ==")
 com_exemplar = livros[livros["exemplares"] > 0].copy()
 com_exemplar["por_exemplar"] = com_exemplar["emprestimos"] / com_exemplar["exemplares"]
