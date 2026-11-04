@@ -51,7 +51,8 @@ def grafico_de_livros(tabela, x, y, rotulos):
                         custom_data=["id", "titulo", "ano", "emprestimos", "genero", "exemplares", "por_exemplar"],
                         color_discrete_map=CORES, symbol_map=MARCADORES, category_orders={"genero": list(CORES)},
                         labels={**rotulos, "genero": "Gênero"})
-    figura.update_traces(marker=dict(size=8, opacity=0.75, line=dict(color="white", width=1)),
+    # Sem contorno: com milhares de pontos, um contorno branco apaga as regiões densas
+    figura.update_traces(marker=dict(size=7, opacity=0.75, line=dict(width=0)),
                          hovertemplate="<b>%{customdata[1]}</b><br>%{customdata[4]} · %{customdata[2]}<br>"
                                        "%{customdata[3]} empréstimos · %{customdata[5]} exemplar(es)<extra></extra>")
     return figura
