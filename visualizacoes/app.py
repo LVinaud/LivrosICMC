@@ -30,9 +30,9 @@ CORES = {"Computação": "#2a78d6", "Matemática": "#eb6834", "Educação": "#1b
 MARCADORES = {"Computação": "circle", "Matemática": "diamond", "Educação": "square", "Literatura": "x",
               "História e biografias": "cross", "Estatística": "triangle-up", "Outros": "star"}
 
-# Escala logarítmica nos empréstimos, porque a maioria tem poucos e poucos têm centenas. Somamos 1 porque log de 0
+# Escala logarítmica nos empréstimos, porque a maioria tem poucos e poucos têm milhares. Somamos 1 porque log de 0
 # não existe; assim os livros sem empréstimo aparecem, e as marcas do eixo mostram o número real.
-MARCAS = [0, 1, 5, 10, 50, 100, 300]
+MARCAS = [0, 1, 5, 10, 50, 100, 500, 1000, 5000]
 marcas_log = [np.log10(m + 1) for m in MARCAS]
 livros["emprestimos_log"] = np.log10(livros["emprestimos"] + 1)
 # Sem exemplar registrado não dá para dividir: fica vazio
@@ -65,14 +65,15 @@ distribuicao.update_yaxes(tickvals=list(range(len(ordem_generos))), ticktext=ord
                           showgrid=False, zeroline=False)
 distribuicao.update_layout(height=620, showlegend=False)  # o eixo já diz o gênero de cada faixa
 
-# 2. Mapa: livros por país de publicação. A cor usa escala logarítmica (1, 10, 100...) porque o Brasil
-#    tem muito mais livros que os outros países; numa escala comum todos os outros ficariam iguais.
+# 2. Mapa: livros por país de publicação. A cor usa escala logarítmica (1, 10, 100...) porque poucos países
+#    concentram a maioria dos livros; numa escala comum todos os outros ficariam iguais.
 por_pais = livros.groupby(["pais_iso3", "pais"]).size().reset_index(name="livros")
 mapa = px.choropleth(por_pais, locations="pais_iso3", color=np.log10(por_pais["livros"]), hover_name="pais",
                      custom_data=["livros"], projection="natural earth",
                      color_continuous_scale=["#86b6ef", "#0d366b"])  # um só tom de azul, bom para daltônicos
 mapa.update_traces(hovertemplate="<b>%{hovertext}</b><br>%{customdata[0]} livros<extra></extra>")
 mapa.update_coloraxes(colorbar=dict(title="Livros", tickvals=[0, 1, 2, 3], ticktext=["1", "10", "100", "1000"]))
+mapa.update_geos(fitbounds=False)  # sem isto, o Plotly enquadra só os países com dados e centra o mapa no Pacífico
 mapa.update_layout(height=520, margin=dict(l=0, r=0, t=0, b=0))
 
 # 3. Linha do tempo: livros publicados por ano, uma linha por gênero
@@ -130,8 +131,8 @@ app.layout = html.Div(style={"fontFamily": "sans-serif", "maxWidth": "1200px", "
         dcc.Tab(label="Origem", children=[
             html.H3("De onde vêm os livros do acervo?"),
             html.P("Cada país é pintado pelo número de livros publicados lá: quanto mais escuro, mais livros. A escala "
-                   "de cor é logarítmica (1, 10, 100...) porque o Brasil tem muito mais livros que os outros países. "
-                   "Clique num país para ver os livros."),
+                   "de cor é logarítmica (1, 10, 100...) porque poucos países concentram a maioria dos livros. Clique "
+                   "num país para ver os livros."),
             dcc.Graph(id="mapa", figure=mapa),
         ]),
         dcc.Tab(label="Linha do tempo", children=[
