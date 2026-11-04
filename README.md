@@ -4,25 +4,26 @@ Visualizações interativas dos livros da Biblioteca do ICMC-USP, feitas para o 
 SCC0252 – Visualização Computacional.
 
 Os dados vêm da [Busca Integrada da USP](https://www.buscaintegrada.usp.br/primo_library/libweb/action/search.do?vid=USP).
-A coleta atual cobre as publicações de 2015 a 2025: são 511 registros, que viram 402 livros depois do tratamento.
+A coleta cobre todos os anos do catálogo: são 10.695 registros, que viram 10.382 livros depois do tratamento.
 
-O app tem quatro abas, e clicar num gráfico mostra os livros correspondentes na tabela no fim da página:
+O app tem cinco abas, e clicar num gráfico mostra os livros correspondentes na tabela no fim da página:
 
-- **Empréstimos:** os 5 livros mais emprestados de cada gênero.
+- **Empréstimos:** strip plot dos empréstimos por gênero, com um ponto por livro.
 - **Origem:** mapa com o número de livros por país de publicação.
 - **Linha do tempo:** livros publicados por ano e gênero.
 - **Idade × demanda:** dispersão entre o ano de publicação e os empréstimos de cada livro.
+- **Onde a oferta não acompanha a demanda?:** dispersão entre o número de exemplares e os empréstimos por exemplar.
 
 ## Pastas
 
 | Pasta | O que tem |
 |---|---|
 | `coleta/` | `coletar_livros_icmc.py`: baixa os registros da Busca Integrada e gera `dados/livros_icmc.csv`. |
-| `processamento/` | `tratar_dados.py`: tira o que não é livro e os repetidos, define ano, país, gênero e idioma, e gera `dados/livros_tratados.csv`. |
-| `dados/` | `livros_icmc.csv` (registros brutos), `livros_tratados.csv` (usado pelo app) e `livros_autores.csv` (país dos autores, gerado pelo notebook com 84 registros; o app não usa). |
+| `processamento/` | `tratar_dados.py`: tira o que não é livro e os repetidos, define ano, país, gênero e idioma, junta o país do autor e gera `dados/livros_tratados.csv`. `nacionalidade_autores.py`: procura o país do primeiro autor em APIs externas e gera `dados/livros_autores.csv`. |
+| `dados/` | `livros_icmc.csv` (registros brutos), `livros_tratados.csv` (usado pelo app) e `livros_autores.csv` (país do primeiro autor, encontrado em 654 livros; o app não usa). |
 | `visualizacoes/` | `app.py`: o app em Dash. |
 | `analise/` | `estatisticas.py`: imprime os números do relatório. |
-| `analise_nacionalidades/` | Notebook que procura o país dos autores em APIs externas. Tem README e dependências próprios. |
+| `analise_nacionalidades/` | Notebook original de Bruno Figueiredo Lima, em que `nacionalidade_autores.py` se baseia. Tem README e dependências próprios. |
 
 ## Como rodar
 
@@ -46,9 +47,11 @@ python analise/estatisticas.py
 Para refazer os dados (estes comandos substituem os CSVs de `dados/`):
 
 ```bash
-python coleta/coletar_livros_icmc.py 2015 2025
+python coleta/coletar_livros_icmc.py           # cerca de 1h40
 python processamento/tratar_dados.py
+python processamento/nacionalidade_autores.py  # cerca de 8 horas; lê o CSV do passo anterior
+python processamento/tratar_dados.py           # junta o país do autor
 ```
 
-Sem os dois anos, o coletor busca o catálogo inteiro, o que leva horas. Os XMLs baixados ficam em `dados/pnx/`,
-fora do repositório, e são reaproveitados nas próximas execuções.
+Para coletar só um período, passe os dois anos: `python coleta/coletar_livros_icmc.py 2015 2025`. Os XMLs baixados
+ficam em `dados/pnx/`, fora do repositório, e são reaproveitados nas próximas execuções.
