@@ -6,13 +6,17 @@ SCC0252 – Visualização Computacional.
 Os dados vêm da [Busca Integrada da USP](https://www.buscaintegrada.usp.br/primo_library/libweb/action/search.do?vid=USP).
 A coleta cobre todos os anos do catálogo: são 10.695 registros, que viram 10.382 livros depois do tratamento.
 
-O app tem três abas, e clicar num gráfico mostra os livros correspondentes na tabela no fim da página:
+O app tem cinco abas. O filtro de gênero atualiza todas as visualizações e a tabela. Arrastar na Linha do tempo
+seleciona uma faixa de anos de publicação (linking + brushing), destacada na própria linha e aplicada às outras abas
+e à tabela. Clicar num gráfico mostra os livros correspondentes ao ponto, título ou país escolhido.
 
 - **Empréstimos:** strip plot dos empréstimos por gênero, com um ponto por livro.
 - **Origem:** mapa com o número de livros por país de publicação.
 - **Onde a oferta não acompanha a demanda?:** dispersão entre o número de exemplares e os empréstimos por exemplar. Cada
   ponto é um título, somando os registros de mesmo título. Só aparecem os títulos com pelo menos 50 empréstimos, e o nome
   aparece ao passar o mouse.
+- **Linha do tempo:** livros por ano de publicação, com uma linha por gênero.
+- **Idade × demanda:** dispersão entre ano de publicação e empréstimos acumulados, com um ponto por livro.
 
 ## Pastas
 
@@ -21,7 +25,7 @@ O app tem três abas, e clicar num gráfico mostra os livros correspondentes na 
 | `coleta/` | `coletar_livros_icmc.py`: baixa os registros da Busca Integrada e gera `dados/livros_icmc.csv`. |
 | `processamento/` | `tratar_dados.py`: tira o que não é livro e os repetidos, define ano, país de publicação, gênero e idioma, e gera `dados/livros_tratados.csv`. |
 | `dados/` | `livros_icmc.csv` (registros brutos) e `livros_tratados.csv` (usado pelo app). |
-| `visualizacoes/` | `app.py`: o app em Dash. `reserva_entrega2.py`: código das abas Linha do tempo e Idade × demanda, guardado para a 2ª entrega; o app não usa. |
+| `visualizacoes/` | `app.py`: o app em Dash. |
 | `analise/` | `estatisticas.py`: imprime os números do relatório. |
 | `analise_nacionalidades/` | Análise exploratória do país dos autores, que o app não usa: o notebook original de Bruno Figueiredo Lima, `nacionalidade_autores.py` (baseado nele) e `livros_autores.csv` (país do primeiro autor, encontrado em 654 livros). Tem README e dependências próprios. |
 
