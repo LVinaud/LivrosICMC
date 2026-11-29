@@ -6,9 +6,9 @@ SCC0252 – Visualização Computacional.
 Os dados vêm da [Busca Integrada da USP](https://www.buscaintegrada.usp.br/primo_library/libweb/action/search.do?vid=USP).
 A coleta cobre todos os anos do catálogo: são 10.695 registros, que viram 10.382 livros depois do tratamento.
 
-O app tem cinco abas. O filtro de gênero atualiza todas as visualizações e a tabela. Arrastar na Linha do tempo
-seleciona uma faixa de anos de publicação (linking + brushing), destacada na própria linha e aplicada às outras abas
-e à tabela. Clicar num gráfico mostra os livros correspondentes ao ponto, título ou país escolhido.
+O app tem cinco abas. Cada gráfico tem seus próprios filtros de gênero e anos de publicação logo acima dele.
+A tabela segue o recorte da aba aberta. Arrastar na Linha do tempo aplica a faixa de anos aos cinco gráficos
+(linking + brushing). Clicar num gráfico mostra os livros correspondentes à seleção.
 
 - **Empréstimos:** strip plot dos empréstimos por gênero, com um ponto por livro.
 - **Origem:** mapa com o número de livros por país de publicação.
@@ -16,7 +16,9 @@ e à tabela. Clicar num gráfico mostra os livros correspondentes ao ponto, tít
   ponto é um título, somando os registros de mesmo título. Só aparecem os títulos com pelo menos 50 empréstimos, e o nome
   aparece ao passar o mouse.
 - **Linha do tempo:** livros por ano de publicação, com uma linha por gênero.
-- **Idade × demanda:** dispersão entre ano de publicação e empréstimos acumulados, com um ponto por livro.
+- **Idade × demanda:** mapa de calor com os percentuais de livros de cada década por faixa de empréstimos
+  acumulados. A escala de cor é logarítmica para realçar percentuais pequenos. Clique numa célula para ver
+  os livros da faixa.
 
 ## Pastas
 
