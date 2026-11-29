@@ -3,10 +3,10 @@
 from dash import dash_table, dcc, html
 
 if __package__:
-    from .dados import ANO_MAX, ANO_MIN, MARCAS_ANOS, TODOS_OS_ANOS, livros
+    from .dados import ANO_INICIAL, ANO_MAX, ANO_MIN, MARCAS_ANOS, TODOS_OS_ANOS, livros
     from .graficos import CORES, MINIMO_EMPRESTIMOS
 else:
-    from dados import ANO_MAX, ANO_MIN, MARCAS_ANOS, TODOS_OS_ANOS, livros
+    from dados import ANO_INICIAL, ANO_MAX, ANO_MIN, MARCAS_ANOS, TODOS_OS_ANOS, livros
     from graficos import CORES, MINIMO_EMPRESTIMOS
 
 COLUNAS = {"titulo": "Título", "autores": "Autores", "ano": "Ano", "genero": "Gênero", "pais": "País",
@@ -14,14 +14,15 @@ COLUNAS = {"titulo": "Título", "autores": "Autores", "ano": "Ano", "genero": "G
 
 
 def filtros_do_grafico(grafico):
+    periodo = [max(ANO_MIN, min(ANO_INICIAL, ANO_MAX)), ANO_MAX] if grafico == "linha" else TODOS_OS_ANOS
     return html.Div([
         html.Label("Filtrar por gênero", htmlFor=f"generos-{grafico}"),
         dcc.Dropdown(id=f"generos-{grafico}", options=list(CORES), multi=True, placeholder="Todos os gêneros"),
         html.Div(style={"display": "flex", "alignItems": "center", "gap": "12px", "margin": "12px 0"}, children=[
-            html.Strong(f"Anos de publicação: {ANO_MIN} a {ANO_MAX}", id=f"rotulo-{grafico}"),
+            html.Strong(f"Anos de publicação: {periodo[0]} a {periodo[1]}", id=f"rotulo-{grafico}"),
             html.Button("Limpar anos", id=f"limpar-anos-{grafico}"),
         ]),
-        dcc.RangeSlider(id=f"anos-{grafico}", min=ANO_MIN, max=ANO_MAX, step=1, value=TODOS_OS_ANOS,
+        dcc.RangeSlider(id=f"anos-{grafico}", min=ANO_MIN, max=ANO_MAX, step=1, value=periodo,
                         marks=MARCAS_ANOS, allowCross=False, tooltip={"placement": "bottom"}),
     ])
 
@@ -62,8 +63,7 @@ layout = html.Div(style={"fontFamily": "sans-serif", "maxWidth": "1200px", "marg
             html.H3("Quantos livros de cada gênero foram publicados por ano?"),
             html.P("Cada linha é um gênero, e a altura mostra quantos livros dele foram publicados em cada ano. Arraste "
                    "sobre o gráfico para aplicar a faixa de anos destacada a todas as abas. Clique num "
-                   "ponto para ver os livros daquele gênero e ano dentro do recorte. Para ver os anos anteriores a 1900, use "
-                   "a opção de escala automática na barra do gráfico."),
+                   "ponto para ver os livros daquele gênero e ano. Use o filtro de anos para mudar a faixa exibida."),
             filtros_do_grafico("linha"),
             dcc.Graph(id="linha", config={"modeBarButtonsToRemove": ["lasso2d"]}),
         ]),

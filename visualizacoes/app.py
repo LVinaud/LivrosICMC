@@ -49,10 +49,8 @@ def registrar_grafico(grafico, desenhar, altura):
     def atualizar_grafico(generos, periodo):
         rotulo = f"Anos de publicação: {periodo[0]} a {periodo[1]}"
         if grafico == "linha":
-            # Mantém os outros anos visíveis para que seja possível arrastar uma nova faixa.
             por_genero = filtrar_livros(livros, generos, None)
-            destaque = periodo if periodo != TODOS_OS_ANOS else None
-            return rotulo, desenhar(por_genero, destaque)
+            return rotulo, desenhar(por_genero, periodo)
         escolhidos = filtrar_livros(livros, generos, periodo)
         if escolhidos.empty:
             return rotulo, graficos.grafico_vazio("Nenhum livro para os gêneros e anos selecionados.", altura)

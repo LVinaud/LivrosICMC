@@ -6,12 +6,11 @@ import plotly.express as px
 import plotly.graph_objects as go
 
 if __package__:
-    from .dados import ANO_MAX, ANOS, FAIXAS, ORDEM_GENEROS
+    from .dados import FAIXAS, ORDEM_GENEROS, TODOS_OS_ANOS
 else:
-    from dados import ANO_MAX, ANOS, FAIXAS, ORDEM_GENEROS
+    from dados import FAIXAS, ORDEM_GENEROS, TODOS_OS_ANOS
 
 MINIMO_EMPRESTIMOS = 50
-ANO_INICIAL = 1900
 
 # Cada gênero tem uma cor e um marcador próprios.
 CORES = {"Computação": "#2a78d6", "Matemática": "#eb6834", "Educação": "#1baf7a", "Literatura": "#eda100",
@@ -90,17 +89,19 @@ def grafico_oferta(tabela):
 
 def grafico_linha(tabela, periodo):
     """Linha do tempo: uma linha por gênero, com zero nos anos sem livros."""
-    por_ano = (tabela.groupby(["ano", "genero"]).size().unstack(fill_value=0).reindex(ANOS, fill_value=0)
+    inicio, fim = periodo
+    anos = range(inicio, fim + 1)
+    por_ano = (tabela.groupby(["ano", "genero"]).size().unstack(fill_value=0).reindex(anos, fill_value=0)
                .stack().reset_index(name="livros"))
     figura = px.line(por_ano, x="ano", y="livros", color="genero", symbol="genero", markers=True,
                      custom_data=["genero"], color_discrete_map=CORES, symbol_map=MARCADORES,
                      category_orders={"genero": list(CORES)},
                      labels={"ano": "Ano de publicação", "livros": "Livros", "genero": "Gênero"})
-    figura.update_xaxes(range=[min(ANO_INICIAL, periodo[0]) if periodo else ANO_INICIAL, ANO_MAX + 1])
+    figura.update_xaxes(range=[inicio - 0.5, fim + 0.5])
     figura.update_layout(height=460, hovermode="closest", dragmode="select", selectdirection="h",
-                         uirevision="linha", selectionrevision=str(periodo))
-    if periodo:
-        figura.add_vrect(x0=periodo[0] - 0.5, x1=periodo[1] + 0.5, fillcolor=CORES["Computação"],
+                         uirevision=str(periodo), selectionrevision=str(periodo))
+    if periodo != TODOS_OS_ANOS:
+        figura.add_vrect(x0=inicio - 0.5, x1=fim + 0.5, fillcolor=CORES["Computação"],
                          opacity=0.12, line_width=0, layer="below")
     return figura
 
