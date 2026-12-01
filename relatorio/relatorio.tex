@@ -1,0 +1,439 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+
+\setlist{nosep}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+
+\begin{center}
+  {\Large LivrosICMC}\\[2pt]
+  SCC0252 Visualização Computacional, 2026/2\\
+  Projeto, 2ª entrega\\[14pt]
+  \begin{tabular}{ll}
+    Lázaro Pereira Vinaud Neto & 14675396\\
+    Gabriel Hyppólito         & 14571810\\
+    Bruno Figueiredo Lima     & 14562383\\
+    Thiago Zero Araujo        & 11814183\\
+  \end{tabular}\\[12pt]
+  30 de novembro de 2026
+\end{center}
+
+\vspace{1em}
+\noindent Código e dados: \texttt{https://github.com/LVinaud/LivrosICMC}
+
+\section{Apresentação}
+
+\subsection*{Motivação e contexto}
+As bibliotecas da USP usam o Dedalus para consultar o acervo, mas o sistema é antigo e pouco prático. Ele serve
+para procurar um livro específico, só que não ajuda a ter uma visão geral: não dá para ver de uma vez quais áreas
+têm mais livros ou quais são os mais procurados. Como alunos do ICMC, usamos essa biblioteca e ficamos curiosos
+sobre essas perguntas. Por isso, coletamos os dados dos livros da Biblioteca do ICMC pela Busca Integrada da USP e
+criamos visualizações interativas para explorar o acervo de um jeito mais fácil. A ideia também pode ajudar a
+própria biblioteca, mostrando, por exemplo, livros muito procurados que têm poucas cópias.
+
+\subsection*{O que muda nesta entrega}
+Nesta 2ª entrega, o app ganhou duas visualizações novas, a \textbf{linha do tempo} e o \textbf{mapa de calor
+idade × demanda}, e dois mecanismos de interação novos que valem para todas as visões ao mesmo tempo: a
+\textbf{consulta dinâmica} (filtros globais de gênero e de anos de publicação) e o \textbf{linking + brushing} a
+partir da linha do tempo. Com eles, respondemos a duas perguntas novas (Q4 e Q5) e revisitamos as perguntas da
+1ª entrega em recortes de tempo e de gênero. As seções novas ou reescritas são 2.2, 4.4 a 4.7, 5.4 a 5.7 e 6.
+
+\section{Introdução}
+
+\subsection{O conjunto de dados}
+O conjunto de dados reúne livros da Biblioteca do ICMC. Os dados foram coletados da Busca Integrada da USP,
+filtrando por Biblioteca = ICMC e Tipo = Livros. Como o site só mostra cerca de 490 resultados por busca, a coleta
+foi feita ano a ano, e para cada registro baixamos a ficha completa em XML (\texttt{coleta/coletar\_livros\_icmc.py}).
+Ao todo foram 10.695 registros, que depois do tratamento viraram 10.382 livros.
+
+Esses livros somam 16.455 exemplares e 114.522 empréstimos. Eles foram publicados entre 1619 e 2026, mas quase
+metade (48,6\%) é das décadas de 1990 e 2000. Por gênero, Matemática tem 3.986 livros, Computação 3.241, Outros
+2.110, Estatística 406, Literatura 353, Educação 208 e História e biografias 78. Entre eles, 125 são registros da
+produção intelectual da USP.
+
+Cada livro tem 15 colunas, descritas na Tabela~\ref{tab:variaveis}. A maior parte é categórica (gênero, país,
+idioma, editora, cidade). Três são quantitativas discretas (ano, exemplares e empréstimos), e o resto são textos e
+identificadores, como título, autores, assuntos e ISBN.
+
+\begin{table}[H]
+  \centering
+  \caption{Variáveis do conjunto de dados.}
+  \label{tab:variaveis}
+  \small
+  \begin{tabularx}{\textwidth}{llL}
+    \toprule
+    Coluna & Tipo & O que é\\
+    \midrule
+    id & identificador & ID do registro na Busca Integrada\\
+    titulo & texto & título do livro\\
+    autores & texto (lista) & autores do livro\\
+    ano & quantitativa discreta & ano de publicação, de 1619 a 2026\\
+    genero & categórica nominal & 7 categorias, criadas a partir dos assuntos\\
+    assuntos & texto (lista) & assuntos do catálogo\\
+    pais, pais\_iso3 & categórica (geográfica) & país de publicação: 34 países, 44 livros sem país\\
+    local\_publicacao & categórica nominal & cidade de publicação\\
+    editora & categórica nominal & editora\\
+    idioma & categórica nominal & Inglês 6.868, Português 2.687, Francês 484, Espanhol 129, Alemão 105, Italiano 93,
+      outros 21\\
+    isbn & identificador & 3.369 livros sem ISBN (32,5\%)\\
+    chamada\_icmc & identificador & número de chamada; ``PROD-...'' indica produção intelectual\\
+    exemplares & quantitativa discreta & exemplares no ICMC\\
+    emprestimos & quantitativa discreta & empréstimos acumulados, sem data\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Questões}
+Na 1ª entrega, escolhemos três perguntas:
+\begin{enumerate}[label=Q\arabic*., leftmargin=2.5em]
+  \item Como os empréstimos se distribuem entre as áreas, e quanto do acervo nunca foi emprestado?
+  \item De onde vêm os livros do acervo?
+  \item Onde a oferta não acompanha a demanda, ou seja, quais títulos são muito emprestados e têm poucas cópias?
+\end{enumerate}
+Nesta entrega, as visões novas e a coordenação entre elas permitem olhar para o tempo, e acrescentamos duas
+perguntas:
+\begin{enumerate}[label=Q\arabic*., leftmargin=2.5em, start=4]
+  \item Livros antigos ainda são usados? Como a demanda varia com a idade do livro?
+  \item Como a composição do acervo mudou ao longo do tempo, e as respostas de Q1 e Q2 continuam valendo para os
+    livros mais recentes?
+\end{enumerate}
+
+\section{Pré-processamento}
+Os dados brutos da coleta (\texttt{dados/livros\_icmc.csv}) passam por um script de tratamento
+(\texttt{processamento/tratar\_dados.py}), que limpa os registros e cria algumas colunas novas. As etapas foram:
+\begin{enumerate}[leftmargin=2.5em]
+  \item \textbf{Capítulos e artigos.} A busca também traz capítulos e artigos, que não são livros. Eles foram
+    identificados pela contagem de páginas e removidos (262 registros).
+  \item \textbf{Cópias da produção intelectual.} Alguns livros aparecem duas vezes: no acervo normal e como
+    registro da produção intelectual. Removemos as 9 cópias que tinham o mesmo título de um livro do acervo.
+  \item \textbf{Ano.} Pegamos o ano de publicação como um número de 4 dígitos. Os 42 livros com datas aproximadas,
+    como ``19--'' ou ``195?'', foram removidos.
+  \item \textbf{País de publicação.} Veio do código de país do catálogo (MARC). Quando ele faltava, usamos a cidade
+    de publicação. Só 44 livros ficaram sem país.
+  \item \textbf{Gênero.} Criamos a coluna de gênero procurando palavras-chave nos assuntos de cada livro, numa ordem
+    fixa (por exemplo, ``EDUCAÇÃO MATEMÁTICA'' entra em Educação). Os 2.110 livros (20\%) que não se encaixaram em
+    nenhum gênero ficaram em ``Outros''.
+  \item \textbf{Idioma.} Ficamos só com o primeiro idioma de cada livro e padronizamos os nomes.
+\end{enumerate}
+No fim, sobraram 10.382 livros dos 10.695 registros coletados. Para as visões novas, o app ainda calcula, ao
+carregar os dados (\texttt{visualizacoes/dados.py}), a \textbf{década} de publicação e a \textbf{faixa de
+empréstimos} de cada livro, em 12 faixas que crescem aproximadamente em escala logarítmica (0, 1--4, 5--9, 10--24,
+25--49, 50--74, 75--99, 100--149, 150--249, 250--499, 500--999 e 1.000+).
+
+\section{Análise visual}
+O app tem agora cinco visualizações, todas interativas e coordenadas entre si, feitas com Dash e Plotly. O código
+foi dividido em quatro arquivos em \texttt{visualizacoes/}: \texttt{app.py} (interações), \texttt{layout.py} (abas
+e filtros), \texttt{graficos.py} (figuras) e \texttt{dados.py} (carga do CSV). Em todas as visões, passar o mouse
+mostra os dados de um ponto, e clicar mostra os livros correspondentes numa tabela abaixo do gráfico. A
+Tabela~\ref{tab:visualizacoes} resume cada uma.
+
+\begin{table}[H]
+  \centering
+  \caption{Visualizações implementadas. As duas últimas são novas nesta entrega.}
+  \label{tab:visualizacoes}
+  \small
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.6cm}LLc}
+    \toprule
+    Visualização & O que mostra & Interação & Questão\\
+    \midrule
+    Strip plot & cada ponto é um livro: empréstimos por gênero, em escala log & hover com o título; clique mostra o
+      livro & Q1\\
+    Mapa coroplético & livros por país de publicação, em escala log & hover; clique mostra os livros do país & Q2\\
+    Dispersão & um ponto por título, só os com pelo menos 50 empréstimos: exemplares × empréstimos por exemplar,
+      eixos em log & hover com o nome; clique mostra os registros do título & Q3\\
+    \textbf{Linha do tempo} (nova) & livros publicados por ano, uma linha por gênero & arraste seleciona os anos de
+      todas as visões (brushing) e dá zoom; clique mostra os livros do gênero no ano & Q5\\
+    \textbf{Mapa de calor} (novo) & percentual dos livros de cada década em cada faixa de empréstimos & hover com a
+      contagem; clique mostra os livros da célula & Q4\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Strip plot: empréstimos por gênero}
+Escolhemos o strip plot porque ele mostra a distribuição inteira e não só um total ou uma média por gênero. Isso
+importa aqui porque os empréstimos são muito desiguais: milhares de livros têm 0 ou 1 empréstimo e poucos têm
+milhares. Por isso usamos escala logarítmica e espalhamos os pontos na vertical dentro da faixa de cada gênero, para
+eles não ficarem um em cima do outro. Assim dá para comparar os gêneros lado a lado e ver onde a procura se concentra
+(Figura~\ref{fig:strip}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{figuras/strip_plot.jpg}
+  \caption{Empréstimos de cada livro por gênero (strip plot).}
+  \label{fig:strip}
+\end{figure}
+
+\subsection{Mapa: origem dos livros}
+Como o país de publicação é um dado geográfico, o mapa é a forma mais direta de mostrar de onde vêm os livros. A cor
+usa escala logarítmica, porque poucos países concentram quase todo o acervo, e uma escala linear deixaria o resto do
+mundo com a mesma cor (Figura~\ref{fig:mapa}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figuras/mapa.jpg}
+  \caption{Livros por país de publicação.}
+  \label{fig:mapa}
+\end{figure}
+
+\subsection{Dispersão: oferta × demanda}
+Para comparar a oferta com a procura, usamos uma dispersão entre duas variáveis quantitativas: o número de
+exemplares e os empréstimos por exemplar. Os títulos no canto superior esquerdo são os que têm muita procura e
+poucas cópias. Duas decisões deixaram o gráfico legível. Primeiro, juntamos os registros de mesmo título, porque cada
+edição ou volume é um registro separado no catálogo. Segundo, mostramos só os títulos com pelo menos 50 empréstimos
+(252 no acervo todo, que somam 75,4\% de todos os empréstimos); com todos os livros, o gráfico virava uma mancha
+(Figura~\ref{fig:dispersao}). Com os filtros novos, o limite de 50 empréstimos é aplicado dentro do recorte escolhido.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figuras/dispersao.jpg}
+  \caption{Oferta × demanda por título.}
+  \label{fig:dispersao}
+\end{figure}
+
+\subsection{Nova visualização: linha do tempo}
+O ano de publicação é uma variável ordenada, e a pergunta Q5 é sobre mudança ao longo do tempo, então usamos um
+gráfico de linhas com o ano no eixo horizontal e o número de livros publicados naquele ano no vertical, com uma
+linha por gênero (Figura~\ref{fig:linha}). Os anos sem livros de um gênero entram com zero, para a linha não ligar
+pontos distantes como se houvesse livros no meio. Cada gênero mantém a mesma cor e o mesmo marcador das outras
+visões. Além de responder a Q5, a linha do tempo é o \textbf{controle} do brushing (Seção~\ref{sec:interacoes}):
+ela mostra sempre todos os anos e só aproxima a faixa escolhida, para quem arrasta não perder o contexto.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figuras/linha.png}
+  \caption{Livros publicados por ano e gênero (linha do tempo), com todos os anos.}
+  \label{fig:linha}
+\end{figure}
+
+\subsection{Nova visualização: mapa de calor idade × demanda}
+Para Q4, precisávamos cruzar duas variáveis com muitos livros empatados: a década de publicação e os empréstimos
+acumulados. Uma dispersão com 10 mil pontos virava uma mancha, como na 1ª entrega. Por isso usamos um mapa de calor:
+as colunas são as décadas, as linhas são as 12 faixas de empréstimos, e a cor de cada célula é o
+\textbf{percentual dos livros daquela década} que caem na faixa (Figura~\ref{fig:idade}). Normalizar por década
+permite comparar décadas com 1 livro e com 2.879 livros na mesma escala; a contagem absoluta aparece no hover. A
+escala de cor é logarítmica, para que percentuais pequenos (como os poucos livros com mais de 1.000 empréstimos) não
+sumam, e o cinza indica zero livros, para não confundir ``nenhum livro'' com ``poucos livros''.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figuras/idade.png}
+  \caption{Percentual dos livros de cada década em cada faixa de empréstimos acumulados.}
+  \label{fig:idade}
+\end{figure}
+
+\subsection{Novos mecanismos de interação}
+\label{sec:interacoes}
+Os dois mecanismos novos afetam todas as visões ao mesmo tempo, e a Tabela~\ref{tab:interacoes} resume o que cada
+um faz.
+
+\begin{table}[H]
+  \centering
+  \caption{Mecanismos de interação novos.}
+  \label{tab:interacoes}
+  \small
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3cm}LL}
+    \toprule
+    Mecanismo & Como o usuário aciona & O que muda\\
+    \midrule
+    Consulta dinâmica (dynamic query) & lista de gêneros (seleção múltipla) e controle deslizante de anos de
+      publicação, acima das abas & as cinco visões e a tabela passam a mostrar só o recorte, e o recorte se mantém
+      ao trocar de aba\\
+    Linking + brushing & arrastar horizontalmente sobre a linha do tempo & a faixa arrastada vira a faixa de anos
+      do controle deslizante e de todas as visões, e a linha do tempo dá zoom nela; ``Reset axes'', clique duplo ou
+      ``Limpar anos'' voltam a todos os anos\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Consulta dinâmica.}
+Os filtros ficam fora das abas (Figura~\ref{fig:filtros}) porque valem para o app inteiro. Mudar um gênero ou mexer
+no controle de anos redesenha as cinco visões e a tabela, sem botão de ``aplicar''. Assim dá para fazer perguntas
+como ``e se eu olhar só Literatura?'' ou ``e só os livros a partir de 2010?'' em qualquer visão, e trocar de aba para
+ver o mesmo recorte de outro ângulo. A tabela também respeita o recorte: clicar num ponto lista os livros daquele
+ponto dentro dos gêneros e anos escolhidos, e mudar o recorte descarta o clique anterior.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figuras/filtros.png}
+  \caption{Filtros globais de gênero e anos de publicação, acima das cinco abas.}
+  \label{fig:filtros}
+\end{figure}
+
+\paragraph{Linking + brushing.}
+Na linha do tempo, o arraste está no modo de seleção horizontal. A faixa selecionada é arredondada para anos inteiros
+e enviada ao controle deslizante, que é o mesmo filtro da consulta dinâmica; por isso a seleção feita num gráfico
+afeta os outros quatro e a tabela. Ao mesmo tempo, a linha do tempo aproxima a faixa, então o arraste também
+funciona como zoom, mas ligado às outras visões. A Figura~\ref{fig:brushing} mostra o efeito: arrastar sobre a linha
+do tempo de 1950 até o fim dá zoom nesse período (a), e um segundo arraste, de 2010 em diante, muda o controle para
+2010--2025 e redesenha o mapa só com esses livros (b).
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{\textwidth}
+    \centering
+    \includegraphics[width=0.9\textwidth]{figuras/linha_zoom.png}
+    \caption{Linha do tempo depois de arrastar de 1950 até o fim.}
+  \end{subfigure}\\[6pt]
+  \begin{subfigure}{\textwidth}
+    \centering
+    \includegraphics[width=0.62\textwidth]{figuras/brush_mapa.png}
+    \caption{Depois de arrastar de 2010 em diante: o controle de anos e o mapa mudam juntos.}
+  \end{subfigure}
+  \caption{Linking + brushing a partir da linha do tempo.}
+  \label{fig:brushing}
+\end{figure}
+
+Uma decisão de implementação merece nota: como o arraste redesenha as cinco visões de uma vez, as figuras são
+montadas em paralelo, e o Plotly Express não é seguro para isso. Sem uma trava em volta da montagem das figuras, o
+app falhava de forma intermitente.
+
+\subsection{Acessibilidade}
+O mapa e o mapa de calor usam um tom só de azul, do claro ao escuro, que funciona para quem tem daltonismo; no mapa
+de calor, o cinza separa as células vazias. No strip plot, na dispersão e na linha do tempo, cada gênero tem uma cor e
+um marcador próprios (7 formas diferentes), então dá para separar os gêneros sem depender só da cor.
+
+\section{Discussões}
+
+\subsection{Q1: como os empréstimos se distribuem}
+A procura é muito concentrada. Matemática tem 38,5\% dos empréstimos (44.107 de 114.522), Computação 28,7\% e
+Estatística 19,0\%. Estatística chama atenção: tem só 406 livros (3,9\% do acervo), mas a maior mediana entre os
+grandes gêneros, com 2 empréstimos por livro. Já em Matemática e Computação a mediana é 0, ou seja, os empréstimos se
+concentram em poucos livros. Os cinco registros mais emprestados mostram bem isso: \textit{Cálculo numérico} (2008,
+4.487 empréstimos), \textit{Geometria analítica: um tratamento vetorial} (2005, 3.873), \textit{Estatística básica}
+(2010, 3.410), \textit{Noções de probabilidade e estatística} (2005, 2.645) e \textit{Estatística básica} (2004,
+1.978). São livros-texto de disciplinas básicas, o que sugere que a procura é puxada pelas matérias dos primeiros
+anos.
+
+No acervo todo, 5.807 de 10.382 livros (55,9\%) nunca foram emprestados. Mais da metade da biblioteca, então, fica
+parada.
+
+\subsection{Q2: de onde vêm os livros}
+São 34 países de publicação. Os Estados Unidos lideram, com 3.558 livros (34,3\%), seguidos pelo Brasil, com 2.852
+(27,5\%), Alemanha (1.902), Reino Unido (812) e França (419). Mas o que mais surpreende é o uso: os livros publicados
+no Brasil têm 71,6\% de todos os empréstimos. Os importados, mesmo sendo a maioria, ficam bem mais parados. Uma
+explicação provável é o idioma, já que 66\% do acervo está em inglês e só 26\% em português: os livros em português
+somam 82.133 empréstimos, contra 31.637 dos livros em inglês.
+
+\subsection{Q3: onde a oferta não acompanha a demanda}
+Os títulos que mais parecem precisar de mais cópias têm de 1 a 3 exemplares e muitos empréstimos:
+\textit{Probabilidade \& estatística para engenharia e ciências} (129 empréstimos, 1 exemplar), \textit{Aprendendo
+Python} (97, 1), \textit{Fundamentos matemáticos para a ciência da computação} (76, 1), \textit{Álgebra: um curso de
+introdução} (143, 2) e \textit{Organização estruturada de computadores} (206, 3). Outros títulos muito usados, como
+\textit{Cálculo numérico} (4.489 empréstimos e 62 exemplares), já têm bastante cópias. Essa lista pode servir como
+sugestão de compra para a biblioteca.
+
+\subsection{Q4: livros antigos ainda são usados?}
+O mapa de calor (Figura~\ref{fig:idade}) responde de forma direta: quase não. Até a década de 1940, a faixa de 0
+empréstimos é a célula mais escura em todas as colunas, e nenhuma década passa da faixa 5--9. Os 548 livros
+publicados antes de 1950 somam só 183 empréstimos, e 82,8\% deles nunca foram emprestados; o mais emprestado tem 8.
+Clicar nessas células lista obras como \textit{Differential and integral calculus} e \textit{Leçons sur la théorie
+des spineurs}, que parecem ser acervo histórico e não material de curso.
+
+A partir da década de 1950, as faixas altas começam a ser preenchidas, mas a mudança não é gradual. O percentual de
+livros nunca emprestados fica parecido de 1960 a 1990 (56,5\% nos anos 1960, 60,1\% nos 1970, 58,8\% nos 1980 e
+59,3\% nos 1990), cai para 51,5\% nos anos 2000 e para 31,2\% nos anos 2010. Dos 15 registros com mais de 1.000
+empréstimos, só dois são anteriores a 2000 (\textit{Probabilidade: aplicações à estatística}, de 1969, e
+\textit{Álgebra linear e aplicações}, de 1982). Ou seja, o que define a procura não é ser ``antigo'' ou ``novo'' em
+geral, mas ser a edição atual de um livro-texto. Isso combina com a correlação de Spearman fraca entre ano e
+empréstimos (0,217) que medimos na 1ª entrega.
+
+A década de 2020 é uma exceção: 49,7\% dos seus 143 livros nunca foram emprestados. Como os empréstimos são
+acumulados, livros publicados há pouco tempo tiveram menos tempo para serem emprestados, e o mapa de calor não separa
+esse efeito do efeito da idade.
+
+A consulta dinâmica ajuda a explicar a exceção que tínhamos visto na 1ª entrega: Literatura é o único gênero com
+correlação negativa entre ano e empréstimos ($-0{,}127$). Filtrando só Literatura (Figura~\ref{fig:literatura}), o
+mapa de calor mostra que as décadas têm distribuições parecidas: o percentual de livros nunca emprestados fica entre
+21\% e 26\% nos três períodos que comparamos (até 1999, anos 2000 e a partir de 2010), bem abaixo dos 55,9\% do acervo todo, e a linha do tempo mostra que 56\% dos livros
+de Literatura são de 2010 em diante. Na Literatura, a idade não reduz a procura, e os mais emprestados são clássicos
+lidos por lazer, como \textit{O homem que calculava} (83 empréstimos), \textit{A revolução dos bichos} (42) e
+\textit{1984} (38).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{figuras/idade_literatura.png}
+  \caption{Mapa de calor idade × demanda com o filtro de gênero em Literatura. As décadas com poucos livros (1920,
+    1950) têm uma célula só com 100\%.}
+  \label{fig:literatura}
+\end{figure}
+
+\subsection{Q5: como o acervo mudou ao longo do tempo}
+A linha do tempo (Figura~\ref{fig:linha}) mostra três momentos. Até os anos 1980, Matemática domina, com pico de 100
+livros publicados em 1973. Por volta de 1990, Computação ultrapassa Matemática e chega a 195 livros publicados em
+2005, o maior pico do gráfico. Depois de 2008, todas as linhas caem: são 2.879 livros da década de 2000 contra 913 da
+de 2010. Os gêneros pequenos seguem o caminho contrário: 56\% dos livros de Literatura e 60\% dos de História e
+biografias foram publicados de 2010 em diante.
+
+O brushing permite verificar se a resposta de Q2 continua valendo para os livros recentes. Arrastando a linha do
+tempo de 2010 em diante (1.046 livros), o mapa muda junto (Figura~\ref{fig:brushing}b): o Brasil passa de 23,5\% dos
+livros publicados antes de 2010 para 63,5\% dos livros a partir de 2010, e esses livros brasileiros têm 82,9\% dos
+empréstimos do período. O número de países cai de 34 para 19. A biblioteca parece ter passado a comprar mais livros
+nacionais, justamente os mais emprestados em Q2.
+
+
+A queda depois de 2008 pode ter duas causas que os dados não separam: a biblioteca pode ter comprado menos livros ou
+os livros mais novos podem ainda não estar catalogados. Como não temos a data de entrada dos livros no acervo, só a de
+publicação, não dá para afirmar qual é o caso.
+
+\subsection{Limitações}
+\begin{itemize}
+  \item O site não aceita busca vazia, então a coleta usa o termo ``a'' (que é pesquisado no título, nome do autor,
+    descrição e assunto) e filtra pelo ano do catálogo. Registros sem ano no catálogo não aparecem em nenhuma busca e
+    podem ter ficado de fora.
+  \item Os empréstimos são um total acumulado e sem data, então não dá para saber se um livro ainda é usado hoje.
+    Em Q4, isso também favorece os livros que estão há mais tempo no acervo e prejudica os muito recentes.
+  \item O ano usado é o de publicação, não o de entrada no acervo. Um livro antigo pode ter sido comprado há pouco
+    tempo, e isso afeta a interpretação da linha do tempo.
+  \item No strip plot, no mapa e no mapa de calor, cada edição ou volume conta separado (``Estatística básica''
+    aparece duas vezes entre os cinco mais emprestados). Na dispersão, juntar por título também une obras diferentes
+    com o mesmo nome: 49 dos 252 títulos têm mais de um primeiro autor.
+  \item No mapa de calor, as décadas com poucos livros (antes de 1860, e várias décadas quando se filtra um gênero
+    pequeno) geram células de 100\% que parecem tão fortes quanto as de décadas com milhares de livros. A contagem só
+    aparece no hover.
+  \item O gênero por palavra-chave pode errar, e 20\% dos livros ficaram em ``Outros''.
+  \item O país do mapa é o da publicação (editora), não o do autor.
+  \item Não fizemos testes de significância.
+\end{itemize}
+
+\subsection{Lições aprendidas}
+Da 1ª entrega, a maior lição foi conferir os dados antes de tirar conclusões. Na primeira versão, a coleta tinha
+pego só os livros de 2015 a 2025, e alguns resultados pareciam interessantes, como a ideia de que livros mais antigos
+eram mais emprestados. Com o acervo completo, o número de livros passou de 402 para 10.382 e essa relação se
+inverteu. Também aprendemos na prática a escolher a técnica pela pergunta e pelo tipo de dado, e não o contrário: escalas
+logarítmicas para dados muito desiguais, jitter e agregação para evitar sobreposição, e redundância de cor e
+marcador para não depender só da cor.
+
+Nesta entrega, a maior lição foi que coordenar visões é mais difícil do que criá-las. Ter um estado único (os
+filtros de gênero e anos) que todas as visões leem tornou o linking simples, mas exigiu cuidado com os casos de
+borda: o brushing e o controle deslizante precisam ficar sincronizados (tivemos um bug em que o ano inicial do
+gráfico e o do filtro divergiam), um clique antigo não pode continuar valendo depois que o recorte muda, e redesenhar
+cinco figuras ao mesmo tempo expôs um problema de concorrência no Plotly. Também vimos que a normalização importa:
+no mapa de calor, mostrar contagens absolutas deixaria só as décadas de 1990 e 2000 visíveis, e o percentual por
+década foi o que tornou a comparação entre épocas possível. Por fim, as perguntas novas mostraram o valor dos
+recortes: respostas da 1ª entrega, como ``a maior parte do acervo é importada'', mudam quando se olha só para os
+livros recentes.
+
+\section{Conclusão}
+A 2ª entrega acrescentou duas visualizações (linha do tempo e mapa de calor idade × demanda) e dois mecanismos de
+interação (consulta dinâmica e linking + brushing), todos coordenados com as três visões da 1ª entrega. Com eles,
+respondemos que os livros antigos quase não são usados e que a procura se concentra nas edições atuais de
+livros-texto, com exceção da Literatura, em que a idade não reduz a procura. Também vimos que o acervo publicado a
+partir de 2010 é mais brasileiro e mais emprestado. Essas respostas só apareceram ao combinar recortes de tempo e de gênero em várias visões ao mesmo
+tempo, o que mostra a utilidade das interações coordenadas para explorar o acervo.
+
+\end{document}
