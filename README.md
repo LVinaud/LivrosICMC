@@ -6,9 +6,10 @@ SCC0252 – Visualização Computacional.
 Os dados vêm da [Busca Integrada da USP](https://www.buscaintegrada.usp.br/primo_library/libweb/action/search.do?vid=USP).
 A coleta cobre todos os anos do catálogo: são 10.695 registros, que viram 10.382 livros depois do tratamento.
 
-O app tem cinco abas. Cada gráfico tem seus próprios filtros de gênero e anos de publicação logo acima dele.
-A tabela segue o recorte da aba aberta. Arrastar na Linha do tempo aplica a faixa de anos aos cinco gráficos
-(linking + brushing). Clicar num gráfico mostra os livros correspondentes à seleção.
+O app tem cinco abas. Os filtros de gênero e anos de publicação ficam acima das abas e valem para os cinco
+gráficos e para a tabela, então o recorte se mantém ao trocar de aba. Arrastar na Linha do tempo muda a faixa de
+anos de todas as abas (linking + brushing) e dá zoom nela. A linha do tempo vai do livro mais antigo (1619) ao
+mais recente. Clicar num gráfico mostra os livros correspondentes à seleção.
 
 - **Empréstimos:** strip plot dos empréstimos por gênero, com um ponto por livro.
 - **Origem:** mapa com o número de livros por país de publicação.
@@ -27,7 +28,7 @@ A tabela segue o recorte da aba aberta. Arrastar na Linha do tempo aplica a faix
 | `coleta/` | `coletar_livros_icmc.py`: baixa os registros da Busca Integrada e gera `dados/livros_icmc.csv`. |
 | `processamento/` | `tratar_dados.py`: tira o que não é livro e os repetidos, define ano, país de publicação, gênero e idioma, e gera `dados/livros_tratados.csv`. |
 | `dados/` | `livros_icmc.csv` (registros brutos) e `livros_tratados.csv` (usado pelo app). |
-| `visualizacoes/` | `app.py`: o app em Dash. |
+| `visualizacoes/` | O app em Dash: `app.py` (callbacks), `layout.py` (abas e filtros), `graficos.py` (figuras) e `dados.py` (carga do CSV). |
 | `analise/` | `estatisticas.py`: imprime os números do relatório. |
 | `analise_nacionalidades/` | Análise exploratória do país dos autores, que o app não usa: o notebook original de Bruno Figueiredo Lima, `nacionalidade_autores.py` (baseado nele) e `livros_autores.csv` (país do primeiro autor, encontrado em 654 livros). Tem README e dependências próprios. |
 

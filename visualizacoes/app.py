@@ -4,6 +4,7 @@ Execute com python visualizacoes/app.py e abra http://127.0.0.1:8050.
 """
 
 import math
+import threading
 
 from dash import Dash, Input, Output, ctx, no_update
 
@@ -28,33 +29,46 @@ app = Dash(__name__, title="Livros do ICMC")
 app.layout = layout
 
 
-@app.callback([Output(f"anos-{grafico}", "value") for grafico in GRAFICOS],
-              Input("linha", "selectedData"), [Input(f"limpar-anos-{grafico}", "n_clicks") for grafico in GRAFICOS],
-              prevent_initial_call=True)
-def selecionar_anos(selecao, *_):
-    """O arraste liga os recortes por ano; o botão limpa apenas o recorte da própria aba."""
-    origem = ctx.triggered_id
-    if origem != "linha":
-        return [TODOS_OS_ANOS if origem == f"limpar-anos-{grafico}" else no_update for grafico in GRAFICOS]
+# O Plotly Express não é thread-safe: o arraste redesenha as cinco abas em paralelo e, sem a trava,
+# figuras montadas ao mesmo tempo falham com "ValueError: Invalid value".
+trava_plotly = threading.Lock()
+
+
+@app.callback(Output("anos", "value"), Input("linha", "selectedData"), Input("linha", "relayoutData"),
+              Input("limpar-anos", "n_clicks"), prevent_initial_call=True)
+def selecionar_anos(selecao, relayout, _limpar):
+    """O arraste na Linha do tempo define a faixa de anos de todas as abas; o reset do eixo volta a todos os anos."""
+    if ctx.triggered_id == "limpar-anos":
+        return TODOS_OS_ANOS
+    # "Reset axes", "Autoscale" e o clique duplo pedem autorange no eixo x. O arraste também gera um
+    # relayoutData (com a seleção desenhada), por isso só o autorange é tratado aqui.
+    if "linha.relayoutData" in ctx.triggered_prop_ids and (relayout or {}).get("xaxis.autorange"):
+        return TODOS_OS_ANOS
+    if "linha.selectedData" not in ctx.triggered_prop_ids:
+        return no_update
     if not selecao or not selecao.get("range", {}).get("x"):
         return no_update
     esquerda, direita = sorted(selecao["range"]["x"])
     inicio, fim = max(ANO_MIN, math.ceil(esquerda)), min(ANO_MAX, math.floor(direita))
-    return [[inicio, fim] for _ in GRAFICOS] if inicio <= fim else no_update
+    return [inicio, fim] if inicio <= fim else no_update
+
+
+@app.callback(Output("rotulo-anos", "children"), Input("anos", "value"))
+def mostrar_periodo(periodo):
+    return f"Anos de publicação: {periodo[0]} a {periodo[1]}"
 
 
 def registrar_grafico(grafico, desenhar, altura):
-    @app.callback(Output(f"rotulo-{grafico}", "children"), Output(grafico, "figure"),
-                  Input(f"generos-{grafico}", "value"), Input(f"anos-{grafico}", "value"))
+    @app.callback(Output(grafico, "figure"), Input("generos", "value"), Input("anos", "value"))
     def atualizar_grafico(generos, periodo):
-        rotulo = f"Anos de publicação: {periodo[0]} a {periodo[1]}"
-        if grafico == "linha":
-            por_genero = filtrar_livros(livros, generos, None)
-            return rotulo, desenhar(por_genero, periodo)
-        escolhidos = filtrar_livros(livros, generos, periodo)
-        if escolhidos.empty:
-            return rotulo, graficos.grafico_vazio("Nenhum livro para os gêneros e anos selecionados.", altura)
-        return rotulo, desenhar(escolhidos)
+        with trava_plotly:
+            if grafico == "linha":
+                # A linha do tempo mostra todos os anos e só destaca a faixa, para o arraste manter o contexto.
+                return desenhar(filtrar_livros(livros, generos, None), periodo)
+            escolhidos = filtrar_livros(livros, generos, periodo)
+            if escolhidos.empty:
+                return graficos.grafico_vazio("Nenhum livro para os gêneros e anos selecionados.", altura)
+            return desenhar(escolhidos)
 
 
 for nome, (desenhar, altura) in GRAFICOS.items():
@@ -84,17 +98,15 @@ def livros_do_ponto(tabela, aba, ponto):
     inputs=dict(
         aba=Input("abas", "value"), _limpar=Input("limpar", "n_clicks"),
         cliques={grafico: Input(grafico, "clickData") for grafico in GRAFICOS},
-        generos_por_aba={grafico: Input(f"generos-{grafico}", "value") for grafico in GRAFICOS},
-        anos_por_aba={grafico: Input(f"anos-{grafico}", "value") for grafico in GRAFICOS},
+        generos=Input("generos", "value"), periodo=Input("anos", "value"),
     ),
 )
-def mostrar_livros(aba, _limpar, cliques, generos_por_aba, anos_por_aba):
+def mostrar_livros(aba, _limpar, cliques, generos, periodo):
     """Mostra na tabela os livros do recorte ou do ponto clicado na aba aberta."""
-    generos, periodo = generos_por_aba[aba], anos_por_aba[aba]
     escolhidos = filtrar_livros(livros, generos, periodo)
     texto = "Livros do recorte" if generos or periodo != TODOS_OS_ANOS else "Todos os livros"
     mudancas = ctx.triggered_prop_ids.keys()
-    mudou_recorte = mudancas & {"abas.value", "limpar.n_clicks", f"generos-{aba}.value", f"anos-{aba}.value"}
+    mudou_recorte = mudancas & {"abas.value", "limpar.n_clicks", "generos.value", "anos.value"}
     if mudancas and not mudou_recorte:
         # Um clique anterior deixa de valer quando o usuário muda o recorte.
         clique = cliques[aba]

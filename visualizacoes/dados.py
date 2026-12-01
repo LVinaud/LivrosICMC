@@ -8,7 +8,6 @@ import pandas as pd
 PASTA_DADOS = Path(__file__).resolve().parent.parent / "dados"
 livros = pd.read_csv(PASTA_DADOS / "livros_tratados.csv")
 
-ANO_INICIAL = 1900
 ANO_MIN, ANO_MAX = int(livros["ano"].min()), int(livros["ano"].max())
 ANOS = range(ANO_MIN, ANO_MAX + 1)
 TODOS_OS_ANOS = [ANO_MIN, ANO_MAX]
